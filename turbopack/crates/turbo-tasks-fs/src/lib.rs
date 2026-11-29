@@ -880,24 +880,19 @@ impl FileSystem for DiskFileSystem {
             Err(_) => return Ok(LinkContent::Invalid.cell()),
         };
 
+        let target_string = RcStr::from(relative_to_root_path.to_string_lossy());
+        let resolved_fs_path = FileSystemPath::new_normalized_unchecked(
+            fs_path.fs().to_resolved().await?,
+            target_string.clone(),
+        );
+
         let (target, file_type) = if is_link_absolute {
-            let target_string = RcStr::from(relative_to_root_path.to_string_lossy());
-            (
-                target_string.clone(),
-                FileSystemPath::new_normalized_unchecked(
-                    fs_path.fs().to_resolved().await?,
-                    target_string,
-                )
-                .get_type()
-                .await?,
-            )
+            (target_string, resolved_fs_path.get_type().await?)
         } else {
-            let link_path_string_cow = link_path.to_string_lossy();
-            let link_path_unix = RcStr::from(sys_to_unix(&link_path_string_cow));
-            (
-                link_path_unix.clone(),
-                fs_path.parent().join(&link_path_unix)?.get_type().await?,
-            )
+            let parent_path = get_parent_path(&fs_path.path);
+            let relative_target =
+                RcStr::from(get_relative_path_to(parent_path, &target_string));
+            (relative_target, resolved_fs_path.get_type().await?)
         };
 
         Ok(LinkContent::Link {
