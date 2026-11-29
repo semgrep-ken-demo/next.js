@@ -779,6 +779,12 @@ impl StaticSortedFileIter {
     /// read-ahead and wraps the mmap in `Rc<Mmap>` directly (no `Arc`),
     /// eliminating all atomic refcounting during iteration.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
+        let db_path = db_path.canonicalize().with_context(|| {
+            format!(
+                "Failed to canonicalize database path {}",
+                db_path.display()
+            )
+        })?;
         let filename = format!("{:08}.sst", meta.sequence_number);
         let path = db_path.join(&filename);
         let file = File::open(&path)
