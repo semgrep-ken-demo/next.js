@@ -425,7 +425,22 @@ fn analyze_sst_file(db_path: &Path, info: &SstInfo) -> Result<SstStats> {
     let filename = format!("{:08}.sst", info.sequence_number);
     let path = db_path.join(&filename);
 
-    let file = File::open(&path).with_context(|| format!("Failed to open {}", filename))?;
+    let canonical_base = db_path
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize base path {}", db_path.display()))?;
+    let canonical_path = path
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize {}", path.display()))?;
+    if !canonical_path.starts_with(&canonical_base) {
+        bail!(
+            "Path traversal detected: {} is outside {}",
+            canonical_path.display(),
+            canonical_base.display()
+        );
+    }
+
+    let file =
+        File::open(&canonical_path).with_context(|| format!("Failed to open {}", filename))?;
     let file_size = file.metadata()?.len();
     let mmap = unsafe { Mmap::map(&file)? };
     advise_mmap_for_persistence(&mmap)?;
