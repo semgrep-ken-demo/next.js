@@ -26,7 +26,12 @@ const ABSOLUTE_ROOT = path.resolve(__filename, relativePathToDistRoot)
  */
 function resolveAbsolutePath(modulePath?: string): string {
   if (modulePath) {
-    return path.join(ABSOLUTE_ROOT, modulePath)
+    // nosemgrep: path-join-resolve-traversal -- validated on the next line
+    const resolved = path.join(ABSOLUTE_ROOT, modulePath)
+    if (!resolved.startsWith(ABSOLUTE_ROOT + path.sep) && resolved !== ABSOLUTE_ROOT) {
+      throw new Error('#{modulePath} escapes the application root')
+    }
+    return resolved
   }
   return ABSOLUTE_ROOT
 }
