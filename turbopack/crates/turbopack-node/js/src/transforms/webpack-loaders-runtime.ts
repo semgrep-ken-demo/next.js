@@ -63,7 +63,12 @@ export function evaluateBundle(result: ImportModuleResult): any {
     if (request.startsWith('/')) {
       resolved = request
     } else if (request.startsWith('./') || request.startsWith('../')) {
-      resolved = path.resolve(path.dirname(fromPath), request)
+      resolved = path.normalize(path.dirname(fromPath) + '/' + request)
+      if (!resolved.startsWith('/')) {
+        throw new Error(
+          `importModule: invalid module path: ${request} (required from ${fromPath})`
+        )
+      }
     } else {
       // Intercept 'fs' to return the patched version when binary
       // assets are present (needed for WASM loading)
