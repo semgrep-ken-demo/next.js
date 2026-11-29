@@ -157,7 +157,12 @@ pub(crate) fn cleanup_db(base_path: &Path) -> anyhow::Result<()> {
 }
 
 fn cleanup_db_inner(base_path: &Path) -> io::Result<()> {
-    let Ok(contents) = read_dir(base_path) else {
+    let base_path = match base_path.canonicalize() {
+        Ok(p) => p,
+        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(err),
+    };
+    let Ok(contents) = read_dir(&base_path) else {
         return Ok(());
     };
 
@@ -165,10 +170,14 @@ fn cleanup_db_inner(base_path: &Path) -> io::Result<()> {
     for entry in contents {
         let entry = entry?;
         if entry.file_name() != INVALIDATION_MARKER {
+            let entry_path = entry.path();
+            if !entry_path.starts_with(&base_path) {
+                continue;
+            }
             if entry.file_type()?.is_dir() {
-                fs::remove_dir_all(entry.path())?;
+                fs::remove_dir_all(&entry_path)?;
             } else {
-                fs::remove_file(entry.path())?;
+                fs::remove_file(&entry_path)?;
             }
         }
     }
