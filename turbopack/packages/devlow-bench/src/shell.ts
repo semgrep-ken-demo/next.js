@@ -182,22 +182,29 @@ class CommandImpl {
   }
 }
 
+const ALLOWED_COMMANDS = ['git', 'node'] as const
+type AllowedCommand = (typeof ALLOWED_COMMANDS)[number]
+
 export function command(
-  command: string,
+  cmd: AllowedCommand,
   args: string[],
   options: {
     env?: Record<string, string>
     cwd?: string
   } = {}
 ): Command {
-  const process = spawn(command, args, {
-    shell: true,
+  const idx = ALLOWED_COMMANDS.indexOf(cmd)
+  if (idx < 0) {
+    throw new Error(`Command not allowed: ${String(cmd)}`)
+  }
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+  const process = spawn(ALLOWED_COMMANDS[idx], args, {
     ...options,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   if (shellOutput) {
     console.log(
-      `[SHELL] ${command} ${args.join(' ')} ${JSON.stringify(options)}`
+      `[SHELL] ${ALLOWED_COMMANDS[idx]} ${args.join(' ')} ${JSON.stringify(options)}`
     )
   }
   return new CommandImpl(process)
