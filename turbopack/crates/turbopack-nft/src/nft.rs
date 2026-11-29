@@ -35,13 +35,14 @@ pub async fn node_file_trace(
     show_issues: bool,
     max_depth: Option<usize>,
 ) -> Result<()> {
-    let op = node_file_trace_operation(project_root.clone(), input.clone(), graph, max_depth);
+    let project_root_path = PathBuf::from(project_root.clone()).canonicalize()?;
+    let op = node_file_trace_operation(project_root, input.clone(), graph, max_depth);
     let result = op.read_strongly_consistent().await?;
 
     if show_issues {
         let issue_reporter: Vc<Box<dyn IssueReporter>> =
             Vc::upcast(ConsoleUi::new(TransientInstance::new(LogOptions {
-                project_dir: PathBuf::from(project_root),
+                project_dir: project_root_path,
                 current_dir: current_dir().unwrap(),
                 show_all: true,
                 log_detail: false,
