@@ -71,6 +71,14 @@ const {
 
 const contextDir = process.cwd()
 
+function safeResolve(base: string, ...paths: string[]): string {
+  const resolved = pathResolve(base, ...paths)
+  if (!resolved.startsWith(base + path.sep) && resolved !== base) {
+    throw new Error('Path traversal detected')
+  }
+  return resolved
+}
+
 const LogType = Object.freeze({
   error: 'error',
   warn: 'warn',
@@ -165,7 +173,7 @@ const transform = (
   sourceMap: boolean
 ) => {
   return new Promise((resolve, reject) => {
-    const resource = pathResolve(contextDir, name)
+    const resource = safeResolve(contextDir, name)
     const resourceDir = dirname(resource)
 
     const loadersWithOptions = loaders.map((loader) =>
@@ -202,7 +210,7 @@ const transform = (
               ipc
                 .sendRequest({
                   type: 'trackFileRead',
-                  file: relative(contextDir, pathResolve(p)),
+                  file: relative(contextDir, safeResolve(contextDir, relative(contextDir, p))),
                 })
                 .then(
                   () => {
