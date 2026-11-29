@@ -1235,6 +1235,15 @@ impl FileSystem for DiskFileSystem {
             async fn apply_inner(&self, content: &ReadRef<LinkContent>) -> anyhow::Result<()> {
                 let full_path = validate_path_length(&self.full_path)?;
 
+                let root_path = self.inner.root_path();
+                let normalized = full_path
+                    .normalize_lexically()
+                    .with_context(|| format!("invalid path: {full_path:?}"))?;
+                anyhow::ensure!(
+                    normalized.starts_with(root_path),
+                    "path {full_path:?} escapes filesystem root {root_path:?}",
+                );
+
                 let _lock = self.inner.lock_path(&full_path).await;
 
                 enum OsSpecificLinkContent {
