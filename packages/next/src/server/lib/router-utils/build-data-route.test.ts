@@ -2,7 +2,9 @@ import { buildDataRoute } from './build-data-route'
 
 describe('buildDataRoute', () => {
   it('should build a dynamic data route', () => {
-    const dataRoute = buildDataRoute('/[...slug]', '123')
+    const { dataRouteRe, ...dataRoute } = buildDataRoute('/[...slug]', '123')
+    expect(dataRouteRe).toBeInstanceOf(RegExp)
+    expect(dataRouteRe.source).toBe('^/_next/data/123/(.+?)\\.json$')
     expect(dataRoute).toMatchInlineSnapshot(`
      {
        "dataRouteRegex": "^/_next/data/123/(.+?)\\.json$",
@@ -16,7 +18,9 @@ describe('buildDataRoute', () => {
   })
 
   it('should build a static data route', () => {
-    const dataRoute = buildDataRoute('/about', '123')
+    const { dataRouteRe, ...dataRoute } = buildDataRoute('/about', '123')
+    expect(dataRouteRe).toBeInstanceOf(RegExp)
+    expect(dataRouteRe.source).toBe('^/_next/data/123/about\\.json$')
     expect(dataRoute).toMatchInlineSnapshot(`
      {
        "dataRouteRegex": "^/_next/data/123/about\\.json$",
