@@ -17,7 +17,8 @@ export class FileLogger {
   private mcpServerEnabled: boolean = false
 
   public initialize(distDir: string, mcpServerEnabled: boolean): void {
-    this.logFilePath = path.join(distDir, 'logs', `next-development.log`)
+    const safeDistDir = path.normalize(distDir).replace(/\.\.(\/|\\|$)/g, '')
+    this.logFilePath = path.join(safeDistDir, 'logs', `next-development.log`)
     this.mcpServerEnabled = mcpServerEnabled
 
     if (this.isInitialized) {
