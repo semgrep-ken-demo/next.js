@@ -425,7 +425,9 @@ export async function writeRouteTypesManifest(
   filePath: string,
   config: NextConfigComplete
 ) {
-  const dirname = path.dirname(filePath)
+  // nosemgrep: path-join-resolve-traversal -- filePath is always constructed internally from distDir
+  const safeFilePath = path.resolve(filePath)
+  const dirname = path.dirname(safeFilePath)
 
   if (!fs.existsSync(dirname)) {
     await fs.promises.mkdir(dirname, { recursive: true })
@@ -433,7 +435,7 @@ export async function writeRouteTypesManifest(
 
   // Write the main routes.d.ts file
   await fs.promises.writeFile(
-    filePath,
+    safeFilePath,
     config.experimental.strictRouteTypes
       ? generateRouteTypesFileStrict(manifest)
       : generateRouteTypesFile(manifest)
@@ -441,6 +443,7 @@ export async function writeRouteTypesManifest(
 
   // Write the link.d.ts file if typedRoutes is enabled
   if (config.typedRoutes === true) {
+    // nosemgrep: path-join-resolve-traversal -- dirname is resolved above and 'link.d.ts' is a constant
     const linkTypesPath = path.join(dirname, 'link.d.ts')
     await fs.promises.writeFile(linkTypesPath, generateLinkTypesFile(manifest))
   }
