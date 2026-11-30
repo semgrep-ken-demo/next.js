@@ -200,24 +200,23 @@ export async function copy_babel_runtime(task, opts) {
 
 externals['@vercel/og'] = 'next/dist/compiled/@vercel/og'
 export async function copy_vercel_og(task, opts) {
-  function copy_og_asset(globPattern) {
-    return task
-      .source(
-        join(
-          relative(
-            __dirname,
-            dirname(require.resolve('@vercel/og/package.json'))
-          ),
-          globPattern
-        )
-      )
-      .target('src/compiled/@vercel/og')
-  }
+  const ogBaseDir = relative(
+    __dirname,
+    dirname(require.resolve('@vercel/og/package.json'))
+  )
 
-  await copy_og_asset('./dist/*.ttf')
-  await copy_og_asset('./dist/*.wasm')
-  await copy_og_asset('LICENSE')
-  await copy_og_asset('./dist/index.*.js')
+  await task
+    .source(join(ogBaseDir, './dist/*.ttf'))
+    .target('src/compiled/@vercel/og')
+  await task
+    .source(join(ogBaseDir, './dist/*.wasm'))
+    .target('src/compiled/@vercel/og')
+  await task
+    .source(join(ogBaseDir, 'LICENSE'))
+    .target('src/compiled/@vercel/og')
+  await task
+    .source(join(ogBaseDir, './dist/index.*.js'))
+    .target('src/compiled/@vercel/og')
 
   // Types are not bundled, include satori types here
   await task
