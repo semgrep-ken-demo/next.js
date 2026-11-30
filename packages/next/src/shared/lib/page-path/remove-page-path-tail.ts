@@ -1,3 +1,4 @@
+import { escapeStringRegexp } from '../escape-regexp'
 import { normalizePathSep } from './normalize-path-sep'
 
 /**
@@ -19,7 +20,7 @@ export function removePagePathTail(
   }
 ) {
   pagePath = normalizePathSep(pagePath).replace(
-    new RegExp(`\\.+(?:${options.extensions.join('|')})$`),
+    new RegExp(`\\.+(?:${options.extensions.map(escapeStringRegexp).join('|')})$`),
     ''
   )
 
