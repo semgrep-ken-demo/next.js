@@ -20,6 +20,43 @@ import path from 'path'
 import loadConfig from '../../server/config'
 import { PHASE_PRODUCTION_BUILD } from '../../shared/lib/constants'
 
+function safePathJoin(base: string, ...segments: string[]): string {
+  // nosemgrep: path-join-resolve-traversal -- this IS the sanitization
+  const result = path.join(base, ...segments)
+  // nosemgrep: path-join-resolve-traversal
+  const absBase = path.resolve(base)
+  // nosemgrep: path-join-resolve-traversal
+  const absResult = path.resolve(result)
+  if (absResult !== absBase && !absResult.startsWith(absBase + path.sep)) {
+    throw new Error(
+      `Path traversal detected: joined path escapes ${absBase}`
+    )
+  }
+  return result
+}
+
+function resolveTracedPath(
+  base: string,
+  relPath: string,
+  distDir: string
+): { absPath: string; insideDistDir: boolean; relToDistDir: string } {
+  if (relPath.includes('\0')) {
+    throw new Error('Path contains null byte')
+  }
+  // nosemgrep: path-join-resolve-traversal -- validated below
+  const absPath = path.resolve(base, relPath)
+  // nosemgrep: path-join-resolve-traversal
+  const resolvedDistDir = path.resolve(distDir)
+  const insideDistDir = absPath.startsWith(resolvedDistDir + path.sep)
+  return {
+    absPath,
+    insideDistDir,
+    relToDistDir: insideDistDir
+      ? path.relative(resolvedDistDir, absPath)
+      : absPath,
+  }
+}
+
 export interface StaticRoutesInfoOptions {
   json?: boolean
   limit?: number
@@ -210,7 +247,7 @@ interface MiddlewareManifest {
 
 function discoverRoutes(distDir: string): RouteEntry[] {
   const middlewareManifest = readJsonFile<MiddlewareManifest>(
-    path.join(distDir, 'server', 'middleware-manifest.json')
+    safePathJoin(distDir, 'server', 'middleware-manifest.json')
   )
   // Edge route handlers (per-route runtime: 'edge') live in `functions`.
   // Their key matches either an app-paths-manifest internal key (e.g.
@@ -232,7 +269,7 @@ function discoverPagesRoutes(
   edgeFunctions: Record<string, MiddlewareManifestEntry>
 ): RouteEntry[] {
   const manifest = readJsonFile<Record<string, string>>(
-    path.join(distDir, 'server', 'pages-manifest.json')
+    safePathJoin(distDir, 'server', 'pages-manifest.json')
   )
   if (!manifest) return []
 
@@ -268,14 +305,14 @@ function discoverAppRoutes(
   edgeFunctions: Record<string, MiddlewareManifestEntry>
 ): RouteEntry[] {
   const appPathsManifest = readJsonFile<Record<string, string>>(
-    path.join(distDir, 'server', 'app-paths-manifest.json')
+    safePathJoin(distDir, 'server', 'app-paths-manifest.json')
   )
   if (!appPathsManifest) return []
 
   // Maps internal entry keys (e.g. "/blog/[slug]/page") to their URL path
   // ("/blog/[slug]"). Optional — falls back to the internal key if missing.
   const appPathRoutesManifest = readJsonFile<Record<string, string>>(
-    path.join(distDir, 'app-path-routes-manifest.json')
+    safePathJoin(distDir, 'app-path-routes-manifest.json')
   )
 
   const routes: RouteEntry[] = []
@@ -346,38 +383,34 @@ function collectServerEntryFiles(
   serverEntry: string,
   sets: FileSets
 ): void {
-  const entryRel = path.join('server', serverEntry) // e.g. server/app/page.js
+  const entryRel = safePathJoin('server', serverEntry) // e.g. server/app/page.js
   const entryDirRel = path.dirname(entryRel) // e.g. server/app
-  const entryDirAbs = path.join(distDir, entryDirRel)
+  const entryDirAbs = safePathJoin(distDir, entryDirRel)
 
   // The entry .js is always part of the bundle, even if no nft.json exists.
   sets.serverBundled.add(entryRel)
 
   const nft = readJsonFile<{ files: string[] }>(
-    path.join(distDir, entryRel + '.nft.json')
+    safePathJoin(distDir, entryRel + '.nft.json')
   )
   if (!nft?.files) return
 
   for (const relPath of nft.files) {
-    // Resolve relative to the entry's dir. If the normalized result stays
-    // inside distDir it's a server chunk; if it leaves distDir it's an
-    // unbundled trace dep (e.g. ../../../node_modules/...).
-    const inDistDirPath = path.normalize(path.join(entryDirRel, relPath))
-    const outsideDistDir = inDistDirPath.startsWith('..')
-    const isMap = inDistDirPath.endsWith('.map')
+    const traced = resolveTracedPath(
+      safePathJoin(distDir, entryDirRel),
+      relPath,
+      distDir
+    )
+    const isMap = traced.absPath.endsWith('.map')
     if (isMap) {
-      // Source maps go into the maps category whether they're in or outside
-      // distDir, so they don't double-count under serverUnbundled.
-      sets.serverMaps.add(
-        outsideDistDir ? path.resolve(entryDirAbs, relPath) : inDistDirPath
-      )
-    } else if (outsideDistDir) {
-      sets.serverUnbundled.add(path.resolve(entryDirAbs, relPath))
+      sets.serverMaps.add(traced.relToDistDir)
+    } else if (!traced.insideDistDir) {
+      sets.serverUnbundled.add(traced.absPath)
     } else if (
-      inDistDirPath.endsWith('.js') &&
-      !inDistDirPath.endsWith('_client-reference-manifest.js')
+      traced.relToDistDir.endsWith('.js') &&
+      !traced.relToDistDir.endsWith('_client-reference-manifest.js')
     ) {
-      sets.serverBundled.add(inDistDirPath)
+      sets.serverBundled.add(traced.relToDistDir)
     }
   }
 }
@@ -565,10 +598,10 @@ function collectAppClientFiles(
 ): void {
   const entryDir = path.dirname(serverEntry)
   const entryBase = path.basename(serverEntry, '.js')
-  const baseDir = path.join(distDir, 'server', entryDir)
+  const baseDir = safePathJoin(distDir, 'server', entryDir)
 
   const crm = parseClientReferenceManifest(
-    path.join(baseDir, `${entryBase}_client-reference-manifest.js`)
+    safePathJoin(baseDir, `${entryBase}_client-reference-manifest.js`)
   )
   if (crm) {
     if (crm.entryJSFiles) {
@@ -600,7 +633,7 @@ function collectAppClientFiles(
   // under `rootMainFiles`. Turbopack also writes a per-route
   // `build-manifest.json` containing the same files; webpack does not.
   const globalBm = readJsonFile<{ rootMainFiles?: string[] }>(
-    path.join(distDir, 'build-manifest.json')
+    safePathJoin(distDir, 'build-manifest.json')
   )
   for (const chunk of globalBm?.rootMainFiles ?? []) addClientChunk(chunk, sets)
 }
@@ -620,7 +653,7 @@ function collectPagesClientFiles(
   const bm = readJsonFile<{
     pages?: Record<string, string[]>
     polyfillFiles?: string[]
-  }>(path.join(distDir, 'build-manifest.json'))
+  }>(safePathJoin(distDir, 'build-manifest.json'))
   if (!bm) return
   const chunks = [
     ...(bm.pages?.['/_app'] ?? []),
@@ -657,19 +690,17 @@ function deriveSourceMaps(
   urlCache: Map<string, string | null>
 ): void {
   for (const f of source) {
-    const fullPath = path.isAbsolute(f) ? f : path.join(distDir, f)
+    const fullPath = path.isAbsolute(f) ? f : safePathJoin(distDir, f)
     let mapFromUrl = urlCache.get(fullPath)
     if (mapFromUrl === undefined) {
       mapFromUrl = readSourceMappingURL(fullPath)
       urlCache.set(fullPath, mapFromUrl)
     }
     if (mapFromUrl) {
-      // Resolve relative to the source file's directory, then re-express
-      // relative to distDir so paths join consistently.
-      const mapRel = path.normalize(path.join(path.dirname(f), mapFromUrl))
+      const mapRel = path.normalize(safePathJoin(path.dirname(f), mapFromUrl))
       if (
         !mapRel.startsWith('..') &&
-        fs.existsSync(path.join(distDir, mapRel))
+        fs.existsSync(safePathJoin(distDir, mapRel))
       ) {
         target.add(mapRel)
         continue
@@ -679,7 +710,7 @@ function deriveSourceMaps(
     const adjacent = f + '.map'
     const adjacentFull = path.isAbsolute(adjacent)
       ? adjacent
-      : path.join(distDir, adjacent)
+      : safePathJoin(distDir, adjacent)
     if (fs.existsSync(adjacentFull)) target.add(adjacent)
   }
 }
@@ -816,7 +847,7 @@ function buildSizeCache(distDir: string, allFileSets: FileSets[]): SizeCache {
     for (const cat of CATEGORIES) {
       for (const f of sets[cat]) {
         if (cache.has(f)) continue
-        const fullPath = path.isAbsolute(f) ? f : path.join(distDir, f)
+        const fullPath = path.isAbsolute(f) ? f : safePathJoin(distDir, f)
         try {
           const stat = fs.lstatSync(fullPath)
           cache.set(
@@ -1139,12 +1170,13 @@ export async function staticRoutesInfoCli(
     process.exit(1)
   }
 
+  // nosemgrep: path-join-resolve-traversal -- CLI entrypoint, directory is the user's own project root
   const dir = path.resolve(directory ?? process.cwd())
   const config = await loadConfig(PHASE_PRODUCTION_BUILD, dir)
-  const distDir = path.join(dir, config.distDir)
+  const distDir = safePathJoin(dir, config.distDir)
 
   // BUILD_ID is the standard sentinel that a Next.js build completed.
-  if (!fs.existsSync(path.join(distDir, 'BUILD_ID'))) {
+  if (!fs.existsSync(safePathJoin(distDir, 'BUILD_ID'))) {
     console.error(
       `Error: No build found at ${distDir}. Run \`next build\` first.`
     )
