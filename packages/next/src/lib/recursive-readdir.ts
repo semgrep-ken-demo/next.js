@@ -86,7 +86,18 @@ export async function recursiveReadDir(
             }
 
             // Handle each file.
-            const absolutePathname = path.join(directory, file.name)
+            const absolutePathname = path.resolve(directory, file.name)
+
+            // Ensure the resolved path does not escape the root directory.
+            const rootWithSep = rootDirectory.endsWith(path.sep)
+              ? rootDirectory
+              : rootDirectory + path.sep
+            if (
+              absolutePathname !== rootDirectory &&
+              !absolutePathname.startsWith(rootWithSep)
+            ) {
+              continue
+            }
 
             // If enabled, ignore the file if it matches the ignore filter.
             if (ignoreFilter && ignoreFilter(absolutePathname)) {
