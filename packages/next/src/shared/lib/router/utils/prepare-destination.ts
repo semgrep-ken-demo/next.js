@@ -4,7 +4,6 @@ import type { NextParsedUrlQuery } from '../../../../server/request-meta'
 import type { RouteHas } from '../../../../lib/load-custom-routes'
 import type { BaseNextRequest } from '../../../../server/base-http'
 
-import { escapeStringRegexp } from '../../escape-regexp'
 import { parseUrl, type ParsedUrl } from './parse-url'
 import {
   INTERCEPTION_ROUTE_MARKERS,
@@ -35,10 +34,7 @@ function getSafeParamName(paramName: string) {
 }
 
 function escapeSegment(str: string, segmentName: string) {
-  return str.replace(
-    new RegExp(`:${escapeStringRegexp(segmentName)}`, 'g'),
-    `__ESC_COLON_${segmentName}`
-  )
+  return str.replaceAll(`:${segmentName}`, `__ESC_COLON_${segmentName}`)
 }
 
 function unescapeSegments(str: string) {
@@ -93,10 +89,10 @@ export function matchHas(
       params[getSafeParamName(key!)] = value
       return true
     } else if (value) {
-      const matcher = new RegExp(`^${hasItem.value}$`)
+      const matcherPattern = `^${hasItem.value}$`
       const matches = Array.isArray(value)
-        ? value.slice(-1)[0].match(matcher)
-        : value.match(matcher)
+        ? value.slice(-1)[0].match(matcherPattern)
+        : value.match(matcherPattern)
 
       if (matches) {
         if (Array.isArray(matches)) {
@@ -132,19 +128,20 @@ export function compileNonPath(value: string, params: Params): string {
   for (const key of Object.keys(params)) {
     if (value.includes(`:${key}`)) {
       value = value
-        .replace(
-          new RegExp(`:${key}\\*`, 'g'),
-          `:${key}--ESCAPED_PARAM_ASTERISKS`
-        )
-        .replace(
-          new RegExp(`:${key}\\?`, 'g'),
-          `:${key}--ESCAPED_PARAM_QUESTION`
-        )
-        .replace(new RegExp(`:${key}\\+`, 'g'), `:${key}--ESCAPED_PARAM_PLUS`)
-        .replace(
-          new RegExp(`:${key}(?!\\w)`, 'g'),
-          `--ESCAPED_PARAM_COLON${key}`
-        )
+        .replaceAll(`:${key}*`, `:${key}--ESCAPED_PARAM_ASTERISKS`)
+        .replaceAll(`:${key}?`, `:${key}--ESCAPED_PARAM_QUESTION`)
+        .replaceAll(`:${key}+`, `:${key}--ESCAPED_PARAM_PLUS`)
+
+      const colonKey = `:${key}`
+      const parts = value.split(colonKey)
+      value = parts.reduce((acc, part, i) => {
+        if (i === 0) return part
+        const nextChar = part[0]
+        if (nextChar && /\w/.test(nextChar)) {
+          return acc + colonKey + part
+        }
+        return acc + `--ESCAPED_PARAM_COLON${key}` + part
+      }, '')
     }
   }
   value = value
