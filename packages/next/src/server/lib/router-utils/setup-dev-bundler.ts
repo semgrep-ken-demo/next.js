@@ -191,6 +191,17 @@ async function startWatcher(
 
   const distDir = path.join(opts.dir, opts.nextConfig.distDir)
 
+  const resolvedDir = path.resolve(opts.dir)
+  const resolvedDistDir = path.resolve(distDir)
+  if (
+    !resolvedDistDir.startsWith(resolvedDir + path.sep) &&
+    resolvedDistDir !== resolvedDir
+  ) {
+    throw new Error(
+      `Invalid distDir "${opts.nextConfig.distDir}" — it must be contained within the project root "${opts.dir}".`
+    )
+  }
+
   setGlobal('distDir', distDir)
   setGlobal('phase', PHASE_DEVELOPMENT_SERVER)
 
