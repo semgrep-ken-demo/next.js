@@ -327,6 +327,12 @@ function assignDefaultsAndValidate(
         }
         const userDistDir = value.trim()
 
+        if (userDistDir.includes('\0')) {
+          throw new Error(
+            `Invalid distDir provided, distDir must not contain null byte characters`
+          )
+        }
+
         // don't allow public as the distDir as this is a reserved folder for
         // public files
         if (userDistDir === 'public') {
