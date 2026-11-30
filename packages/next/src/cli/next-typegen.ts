@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync } from 'fs'
-import path, { join } from 'path'
+import path from 'path'
 import { mkdir } from 'fs/promises'
 
 import loadConfig from '../server/config'
@@ -38,7 +38,12 @@ const nextTypegen = async (
 
   const nextConfig = await loadConfig(PHASE_PRODUCTION_BUILD, baseDir)
   await installBindings(nextConfig.experimental?.useWasmBinary)
-  const distDir = join(baseDir, nextConfig.distDir)
+  const distDir = path.resolve(baseDir, nextConfig.distDir)
+  if (!distDir.startsWith(baseDir + path.sep) && distDir !== baseDir) {
+    printAndExit(
+      `> Invalid distDir "${nextConfig.distDir}" resolves to a path outside the project root: ${distDir}`
+    )
+  }
   const { pagesDir, appDir } = findPagesDir(baseDir)
 
   const strictRouteTypes = Boolean(nextConfig.experimental.strictRouteTypes)
@@ -59,9 +64,10 @@ const nextTypegen = async (
 
   console.log('Generating route types...')
 
-  const routeTypesFilePath = join(distDir, 'types', 'routes.d.ts')
-  const validatorFilePath = join(distDir, 'types', 'validator.ts')
-  await mkdir(join(distDir, 'types'), { recursive: true })
+  const typesDir = path.resolve(distDir, 'types')
+  const routeTypesFilePath = path.resolve(typesDir, 'routes.d.ts')
+  const validatorFilePath = path.resolve(typesDir, 'validator.ts')
+  await mkdir(typesDir, { recursive: true })
 
   const isSrcDir = path
     .relative(baseDir, pagesDir || appDir || '')
@@ -110,12 +116,12 @@ const nextTypegen = async (
   )
 
   // Generate cache-life types if cacheLife config exists
-  const cacheLifeFilePath = join(distDir, 'types', 'cache-life.d.ts')
+  const cacheLifeFilePath = path.resolve(typesDir, 'cache-life.d.ts')
   writeCacheLifeTypes(nextConfig.cacheLife, cacheLifeFilePath)
 
   await writeRootParamsTypes(
     routeTypesManifest,
-    join(distDir, 'types', 'root-params.d.ts')
+    path.resolve(typesDir, 'root-params.d.ts')
   )
 
   console.log('✓ Types generated successfully')
