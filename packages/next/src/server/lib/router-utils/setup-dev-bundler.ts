@@ -29,7 +29,10 @@ import { sortByPageExts } from '../../../build/sort-by-page-exts'
 import { verifyAndRunTypeScript } from '../../../lib/verify-typescript-setup'
 import { verifyPartytownSetup } from '../../../lib/verify-partytown-setup'
 import { getNamedRouteRegex } from '../../../shared/lib/router/utils/route-regex'
-import { buildDataRoute } from './build-data-route'
+import {
+  buildDataRoute,
+  buildDataRouteI18nRegex,
+} from './build-data-route'
 import { getRouteMatcher } from '../../../shared/lib/router/utils/route-matcher'
 import { normalizePathSep } from '../../../shared/lib/page-path/normalize-path-sep'
 import { createClientRouterFilter } from '../../../lib/create-client-router-filter'
@@ -1065,13 +1068,8 @@ async function startWatcher(
               // TODO: fix this in the manifest itself, must also be fixed in
               // upstream builder that relies on this
               re: opts.nextConfig.i18n
-                ? new RegExp(
-                    route.dataRouteRegex.replace(
-                      `/development/`,
-                      `/development/(?<nextLocale>[^/]+?)/`
-                    )
-                  )
-                : new RegExp(route.dataRouteRegex),
+                ? buildDataRouteI18nRegex(route.dataRouteRe)
+                : route.dataRouteRe,
               groups: routeRegex.groups,
             }),
           })
