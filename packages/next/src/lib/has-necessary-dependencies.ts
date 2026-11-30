@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'fs'
 import { resolveFrom } from './resolve-from'
-import { dirname, join, relative } from 'path'
+import { dirname, isAbsolute, join, normalize, relative } from 'path'
 
 export interface MissingDependency {
   file: string
@@ -29,6 +29,14 @@ export type NecessaryDependencies = {
   missing: MissingDependency[]
 }
 
+function sanitizePathSegment(segment: string): string {
+  const normalized = normalize(segment)
+  if (isAbsolute(normalized) || normalized.startsWith('..')) {
+    throw new Error(`Invalid path segment: ${segment}`)
+  }
+  return normalized
+}
+
 export function hasNecessaryDependencies(
   baseDir: string,
   requiredPackages: MissingDependency[]
@@ -43,10 +51,10 @@ export function hasNecessaryDependencies(
       )
       const pkgDir = dirname(pkgPath)
 
-      resolutions.set(join(p.pkg, 'package.json'), pkgPath)
+      resolutions.set(join(sanitizePathSegment(p.pkg), 'package.json'), pkgPath)
 
       if (p.exportsRestrict) {
-        const fileNameToVerify = relative(p.pkg, p.file)
+        const fileNameToVerify = sanitizePathSegment(relative(p.pkg, p.file))
         if (fileNameToVerify) {
           const fileToVerify = join(pkgDir, fileNameToVerify)
           if (existsSync(fileToVerify)) {
