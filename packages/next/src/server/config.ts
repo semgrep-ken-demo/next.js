@@ -57,6 +57,23 @@ import type { MemoryEvictionMode } from '../build/swc/types'
 export { normalizeConfig } from './config-shared'
 export type { DomainLocale, NextConfig } from './config-shared'
 
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function safeGet(obj: Record<string, any>, key: string): any {
+  if (UNSAFE_KEYS.has(key)) return undefined
+  return obj[key]
+}
+
+function safeSet(
+  obj: Record<string, any>,
+  key: string,
+  value: any
+): boolean {
+  if (UNSAFE_KEYS.has(key)) return false
+  obj[key] = value
+  return true
+}
+
 function normalizeNextConfigZodErrors(
   error: ZodError<NextConfig>
 ): [warnings: string[], fatalErrors: string[]] {
@@ -117,16 +134,16 @@ export function warnOptionHasBeenDeprecated(
 ): boolean {
   let hasWarned = false
   if (!silent) {
-    let current = config
+    let current: Record<string, any> = config as any
     let found = true
     const nestedPropertyKeys = nestedPropertyKey.split('.')
     for (const key of nestedPropertyKeys) {
-      if ((current as any)[key] !== undefined) {
-        current = (current as any)[key]
-      } else {
+      const next = safeGet(current, key)
+      if (next === undefined) {
         found = false
         break
       }
+      current = next
     }
     if (found) {
       Log.warnOnce(reason)
@@ -243,16 +260,19 @@ export function warnOptionHasBeenMovedOutOfExperimental(
       )
     }
 
-    let current = config
+    let current: Record<string, any> = config as any
     const newKeys = newKey.split('.')
-    while (newKeys.length > 1) {
-      const key = newKeys.shift()!
-      ;(current as any)[key] = (current as any)[key] || {}
-      current = (current as any)[key]
+    for (let i = 0; i < newKeys.length - 1; i++) {
+      const k = newKeys[i]
+      if (UNSAFE_KEYS.has(k)) return config
+      if (!safeGet(current, k)) safeSet(current, k, {})
+      current = safeGet(current, k)
     }
-    ;(current as any)[newKeys.shift()!] = (config.experimental as any)[
-      oldExperimentalKey
-    ]
+    safeSet(
+      current,
+      newKeys[newKeys.length - 1],
+      (config.experimental as any)[oldExperimentalKey]
+    )
   }
 
   return config
@@ -267,14 +287,14 @@ function warnCustomizedOption(
   silent: boolean
 ) {
   const segs = key.split('.')
-  let current = config
+  let current: Record<string, any> = config as any
 
-  while (segs.length >= 1) {
-    const seg = segs.shift()!
-    if (!(seg in current)) {
+  for (const seg of segs) {
+    const next = safeGet(current, seg)
+    if (next === undefined) {
       return
     }
-    current = (current as any)[seg]
+    current = next
   }
 
   if (!silent && current !== defaultValue) {
