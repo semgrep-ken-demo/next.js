@@ -746,6 +746,14 @@ impl FileSystem for DiskFileSystem {
         }
         let full_path = self.to_sys_path(&fs_path);
 
+        if !full_path.starts_with(self.inner.root_path()) {
+            bail!(
+                "read_dir path {:?} escapes filesystem root {:?}",
+                full_path,
+                self.inner.root_path(),
+            );
+        }
+
         self.inner.register_dir_invalidator(&full_path).await?;
 
         // we use the sync std function here as it's a lot faster (600%) in node-file-trace
