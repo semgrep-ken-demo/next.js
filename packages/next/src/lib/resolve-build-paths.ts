@@ -7,6 +7,20 @@ import isError from './is-error'
 
 const glob = promisify(globOriginal)
 
+function safePath(base: string, ...segments: string[]): string {
+  const resolvedBase = path.resolve(base)
+  const resolvedPath = path.resolve(base, ...segments)
+  if (
+    resolvedPath !== resolvedBase &&
+    !resolvedPath.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new Error(
+      `Path "${segments.join('/')}" escapes project directory "${base}"`
+    )
+  }
+  return resolvedPath
+}
+
 interface ResolvedBuildPaths {
   appPaths: string[]
   pagePaths: string[]
@@ -43,8 +57,8 @@ export async function resolveBuildPaths(
   // Detect whether the project keeps its routes under `src/` so we can accept
   // patterns written with or without that prefix (e.g. both `app/foo/page.tsx`
   // and `src/app/foo/page.tsx`).
-  const useSrcApp = fs.existsSync(path.join(projectDir, 'src', 'app'))
-  const useSrcPages = fs.existsSync(path.join(projectDir, 'src', 'pages'))
+  const useSrcApp = fs.existsSync(safePath(projectDir, 'src', 'app'))
+  const useSrcPages = fs.existsSync(safePath(projectDir, 'src', 'pages'))
 
   const includePatterns: string[] = []
   const excludePatterns: string[] = []
@@ -88,7 +102,7 @@ export async function resolveBuildPaths(
     }
 
     for (const file of matches) {
-      if (!fs.statSync(path.join(projectDir, file)).isDirectory()) {
+      if (!fs.statSync(safePath(projectDir, file)).isDirectory()) {
         categorizeAndAddPath(file, appPaths, pagePaths)
       }
     }
