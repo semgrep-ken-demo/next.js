@@ -29,6 +29,18 @@ use crate::{
     static_sorted_file_builder::{BLOCK_HEADER_SIZE, INDEX_BLOCK_ENTRY_SIZE},
 };
 
+/// Builds and validates the path for an SST file, ensuring the result stays
+/// inside `db_path` (no path traversal via the sequence number).
+fn sst_path(db_path: &Path, sequence_number: u32) -> Result<std::path::PathBuf> {
+    let filename = format!("{:08}.sst", sequence_number);
+    let path = db_path.join(&filename);
+    ensure!(
+        path.parent() == Some(db_path),
+        "SST path escapes database directory"
+    );
+    Ok(path)
+}
+
 /// The block header for an index block.
 pub const BLOCK_TYPE_INDEX: u8 = 0;
 /// The block header for a key block with 8-byte hash per entry.
@@ -217,8 +229,7 @@ impl StaticSortedFile {
     /// Opens an SST file at the given path. This memory maps the file, but does not read it yet.
     /// It's lazy read on demand.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
-        let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let path = sst_path(db_path, meta.sequence_number)?;
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
@@ -779,8 +790,7 @@ impl StaticSortedFileIter {
     /// read-ahead and wraps the mmap in `Rc<Mmap>` directly (no `Arc`),
     /// eliminating all atomic refcounting during iteration.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
-        let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let path = sst_path(db_path, meta.sequence_number)?;
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
@@ -794,7 +804,7 @@ impl StaticSortedFileIter {
         mmap.advise(memmap2::Advice::Sequential)?;
         advise_mmap_for_persistence(&mmap)?;
         Self::new(Rc::new(mmap), meta)
-            .with_context(|| format!("Unable to open static sorted file {filename}"))
+            .with_context(|| format!("Unable to open static sorted file {}", path.display()))
     }
 
     fn new(mmap: Rc<Mmap>, meta: StaticSortedFileMetaData) -> Result<Self> {
