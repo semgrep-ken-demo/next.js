@@ -93,6 +93,15 @@ const LogType = Object.freeze({
   status: 'status',
 })
 
+function assertWithinContextDir(resolved: string): void {
+  if (
+    resolved !== contextDir &&
+    !resolved.startsWith(contextDir + path.sep)
+  ) {
+    throw new Error('Path traversal is not allowed')
+  }
+}
+
 const loaderFlag = 'LOADER_EXECUTION'
 
 const cutOffByFlag = (stack: string, flag: string): string => {
@@ -166,6 +175,7 @@ const transform = (
 ) => {
   return new Promise((resolve, reject) => {
     const resource = pathResolve(contextDir, name)
+    assertWithinContextDir(resource)
     const resourceDir = dirname(resource)
 
     const loadersWithOptions = loaders.map((loader) =>
@@ -199,10 +209,12 @@ const transform = (
           },
           fs: {
             readFile(p: string, optionsOrCb: any, maybeCb: any) {
+              const resolvedP = pathResolve(contextDir, p)
+              assertWithinContextDir(resolvedP)
               ipc
                 .sendRequest({
                   type: 'trackFileRead',
-                  file: relative(contextDir, pathResolve(p)),
+                  file: relative(contextDir, resolvedP),
                 })
                 .then(
                   () => {
