@@ -43,7 +43,11 @@ async function copyPartytownStaticFiles(
   deps: NecessaryDependencies,
   staticDir: string
 ) {
-  const partytownLibDir = path.join(staticDir, '~partytown')
+  const resolvedStaticDir = path.resolve(staticDir)
+  const partytownLibDir = path.resolve(resolvedStaticDir, '~partytown')
+  if (!partytownLibDir.startsWith(resolvedStaticDir + path.sep)) {
+    throw new Error('Invalid static directory path')
+  }
   const hasPartytownLibDir = await fileExists(
     partytownLibDir,
     FileType.Directory
@@ -53,8 +57,18 @@ async function copyPartytownStaticFiles(
     await promises.rm(partytownLibDir, { recursive: true, force: true })
   }
 
+  const resolvedPartytown = path.resolve(
+    deps.resolved.get('@builder.io/partytown')!,
+    '../utils'
+  )
+  const resolvedPartytownBase = path.resolve(
+    path.dirname(deps.resolved.get('@builder.io/partytown')!)
+  )
+  if (!resolvedPartytown.startsWith(resolvedPartytownBase + path.sep) && resolvedPartytown !== resolvedPartytownBase) {
+    throw new Error('Invalid partytown dependency path')
+  }
   const { copyLibFiles } = await Promise.resolve(
-    require(path.join(deps.resolved.get('@builder.io/partytown')!, '../utils'))
+    require(resolvedPartytown)
   )
 
   await copyLibFiles(partytownLibDir)
