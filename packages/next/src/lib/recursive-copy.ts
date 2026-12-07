@@ -6,6 +6,20 @@ import isError from './is-error'
 
 const COPYFILE_EXCL = constants.COPYFILE_EXCL
 
+function sanitizePath(p: string): string {
+  if (p.indexOf('\0') !== -1) {
+    throw new Error('Null bytes are not allowed in paths')
+  }
+  return path.normalize(p)
+}
+
+function ensureInsideDirectory(base: string, child: string): void {
+  const resolved = path.resolve(child)
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    throw new Error(`Path traversal detected: ${resolved} is outside of ${base}`)
+  }
+}
+
 export async function recursiveCopy(
   source: string,
   dest: string,
@@ -20,8 +34,8 @@ export async function recursiveCopy(
   } = {}
 ): Promise<void> {
   const cwdPath = process.cwd()
-  const from = path.resolve(cwdPath, source)
-  const to = path.resolve(cwdPath, dest)
+  const from = path.resolve(cwdPath, sanitizePath(source))
+  const to = path.resolve(cwdPath, sanitizePath(dest))
 
   const sema = new Sema(concurrency)
 
@@ -58,7 +72,11 @@ export async function recursiveCopy(
       sema.release()
       const files = await promises.readdir(item, { withFileTypes: true })
       await Promise.all(
-        files.map((file) => _copy(path.join(item, file.name), file))
+        files.map((file) => {
+          const childPath = path.join(item, sanitizePath(file.name))
+          ensureInsideDirectory(from, childPath)
+          return _copy(childPath, file)
+        })
       )
     } else if (
       isFile &&
