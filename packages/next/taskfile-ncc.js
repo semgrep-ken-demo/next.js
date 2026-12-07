@@ -4,6 +4,20 @@ const { existsSync, readFileSync } = require('fs')
 const { basename, dirname, extname, join, resolve } = require('path')
 const { Module } = require('module')
 
+function safeJoin(base, ...paths) {
+  const resolvedBase = resolve(base)
+  const targetPath = resolve(resolvedBase, ...paths)
+  if (
+    targetPath !== resolvedBase &&
+    !targetPath.startsWith(resolvedBase + '/')
+  ) {
+    throw new Error(
+      'Path traversal detected: resolved path escapes base directory'
+    )
+  }
+  return targetPath
+}
+
 // files might be lower case and not able to be found on case-sensitive
 // file systems (ubuntu)
 const potentialLicenseFiles = [
@@ -32,7 +46,7 @@ module.exports = function (task) {
     let precompiled = options.precompiled !== false
     delete options.precompiled
 
-    return ncc(join(__dirname, file.dir, file.base), {
+    return ncc(safeJoin(__dirname, file.dir, file.base), {
       filename: file.base,
       minify: options.minify === false ? false : true,
       assetBuilds: true,
@@ -45,7 +59,7 @@ module.exports = function (task) {
         this._.files.push({
           data,
           base: basename(key),
-          dir: join(file.dir, dirname(key)),
+          dir: safeJoin(file.dir, dirname(key)),
         })
       })
 
@@ -88,13 +102,13 @@ function writePackageManifest(
   }
   let { name, author, license } = require(packagePath)
 
-  const compiledPackagePath = join(
+  const compiledPackagePath = safeJoin(
     __dirname,
     `${!precompiled ? 'dist/' : ''}src/compiled/${bundleName || packageName}`
   )
 
   for (const licenseFile of potentialLicenseFiles) {
-    const potentialLicensePath = join(dirname(packagePath), licenseFile)
+    const potentialLicensePath = safeJoin(dirname(packagePath), licenseFile)
     if (existsSync(potentialLicensePath)) {
       this._.files.push({
         dir: compiledPackagePath,
