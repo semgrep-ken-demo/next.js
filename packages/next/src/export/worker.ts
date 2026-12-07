@@ -16,7 +16,7 @@ import { installCodeFrameSupport } from '../server/lib/install-code-frame'
 
 process.env.NEXT_IS_EXPORT_WORKER = 'true'
 
-import { extname, join, dirname, sep } from 'path'
+import { extname, join, dirname, sep, resolve } from 'path'
 import fs from 'fs/promises'
 import { loadComponents } from '../server/load-components'
 import { isDynamicRoute } from '../shared/lib/router/utils/is-dynamic'
@@ -58,6 +58,18 @@ import { createRenderResumeDataCache } from '../server/resume-data-cache/resume-
 import { installGlobalBehaviors } from '../server/node-environment-extensions/global-behaviors'
 ;(globalThis as any).__NEXT_DATA__ = {
   nextExport: true,
+}
+
+function safeJoin(base: string, ...segments: string[]): string {
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const resolved = resolve(base, ...segments)
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  if (!resolved.startsWith(resolve(base) + sep) && resolved !== resolve(base)) {
+    throw new Error(
+      `Path traversal detected: joined path ${resolved} escapes base directory ${base}`
+    )
+  }
+  return resolved
 }
 
 class TimeoutError extends Error {
@@ -130,7 +142,7 @@ async function exportPageImpl(
   let query = { ...originalQuery }
   const pathname = normalizeAppPath(page)
   const isDynamic = isDynamicRoute(page)
-  const outDir = isAppDir ? join(distDir, 'server/app') : commonOutDir
+  const outDir = isAppDir ? safeJoin(distDir, 'server/app') : commonOutDir
 
   const filePath = normalizePagePath(path)
 
@@ -226,8 +238,8 @@ async function exportPageImpl(
     htmlFilename = 'index.html'
   }
 
-  const baseDir = join(outDir, dirname(htmlFilename))
-  let htmlFilepath = join(outDir, htmlFilename)
+  const baseDir = safeJoin(outDir, dirname(htmlFilename))
+  let htmlFilepath = safeJoin(outDir, htmlFilename)
 
   await fs.mkdir(baseDir, { recursive: true })
 
