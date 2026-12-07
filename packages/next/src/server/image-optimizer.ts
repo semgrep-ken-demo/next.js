@@ -6,7 +6,7 @@ import contentDisposition from 'next/dist/compiled/content-disposition'
 import imageSizeOf from 'next/dist/compiled/image-size'
 import { detector } from 'next/dist/compiled/image-detector/detector.js'
 import isAnimated from 'next/dist/compiled/is-animated'
-import { join } from 'path'
+import { join, resolve } from 'path'
 
 import { getImageBlurSvg } from '../shared/lib/image-blur-svg'
 import type { ImageConfigComplete } from '../shared/lib/image-config'
@@ -167,6 +167,17 @@ export function getImageEtag(image: Buffer) {
   return getHash([image])
 }
 
+function safePath(base: string, ...segments: string[]): string {
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const resolvedBase = resolve(base)
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const target = resolve(base, ...segments)
+  if (!target.startsWith(resolvedBase + '/') && target !== resolvedBase) {
+    throw new Error('Invariant: path traversal detected in image cache')
+  }
+  return target
+}
+
 async function writeToCacheDir(
   cacheDir: string,
   cacheKey: string,
@@ -177,9 +188,8 @@ async function writeToCacheDir(
   etag: string,
   upstreamEtag: string
 ) {
-  const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
-  const filename = join(
-    /* turbopackIgnore: true */
+  const dir = safePath(cacheDir, cacheKey)
+  const filename = safePath(
     dir,
     `${maxAge}.${expireAt}.${etag}.${upstreamEtag}.${extension}`
   )
@@ -191,7 +201,7 @@ async function writeToCacheDir(
 }
 
 async function readFromCacheDir(cacheDir: string, cacheKey: string) {
-  const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
+  const dir = safePath(cacheDir, cacheKey)
   const files = await promises.readdir(dir)
   const file = files[0]
   if (!file) {
@@ -203,7 +213,7 @@ async function readFromCacheDir(cacheDir: string, cacheKey: string) {
     '.',
     5
   )
-  const filePath = join(/* turbopackIgnore: true */ dir, file)
+  const filePath = safePath(dir, file)
   const buffer = await promises.readFile(/* turbopackIgnore: true */ filePath)
   const expireAt = Number(expireAtSt)
   const maxAge = Number(maxAgeSt)
@@ -212,7 +222,7 @@ async function readFromCacheDir(cacheDir: string, cacheKey: string) {
 
 async function deleteFromCacheDir(cacheDir: string, cacheKey: string) {
   return promises
-    .rm(join(/* turbopackIgnore: true */ cacheDir, cacheKey), {
+    .rm(safePath(cacheDir, cacheKey), {
       recursive: true,
       force: true,
     })
