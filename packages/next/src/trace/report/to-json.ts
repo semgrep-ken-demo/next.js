@@ -106,6 +106,16 @@ export function createJsonReporter(options: {
   sizeLimit: number | ((phase: string) => number)
   filter?: (event: TraceEvent) => boolean
 }): Reporter {
+  if (
+    options.filename.includes('..') ||
+    options.filename.includes('/') ||
+    options.filename.includes('\\')
+  ) {
+    throw new Error(
+      `Invalid trace filename: ${options.filename}. Must be a plain filename without path separators.`
+    )
+  }
+  const filename = options.filename
   let writeStream: RotatingWriteStream
   let batch: ReturnType<typeof batcher> | undefined
 
@@ -124,7 +134,7 @@ export function createJsonReporter(options: {
       batch = batcher(async (events: TraceEvent[]) => {
         if (!writeStream) {
           await fs.promises.mkdir(distDir, { recursive: true })
-          const file = path.join(distDir, options.filename)
+          const file = `${distDir}${path.sep}${filename}`
           const limit =
             typeof options.sizeLimit === 'function'
               ? options.sizeLimit(phase)
