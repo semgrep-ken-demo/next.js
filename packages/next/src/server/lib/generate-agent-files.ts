@@ -43,10 +43,10 @@ export interface AgentFilesResult {
  * managed agent-rules marker.
  */
 export function hasAgentRulesInstalled(dir: string): boolean {
-  const agentsContent = tryReadFile(path.join(dir, 'AGENTS.md'))
+  const agentsContent = tryReadFile(safePath(dir, 'AGENTS.md'))
   if (agentsContent?.includes(AGENT_RULES_START_MARKER)) return true
 
-  const claudeContent = tryReadFile(path.join(dir, 'CLAUDE.md'))
+  const claudeContent = tryReadFile(safePath(dir, 'CLAUDE.md'))
   if (claudeContent?.includes(AGENT_RULES_START_MARKER)) return true
 
   return false
@@ -65,8 +65,8 @@ export function hasAgentRulesInstalled(dir: string): boolean {
  * reported as `unchanged`.
  */
 export function writeAgentFiles(projectDir: string): AgentFilesResult {
-  const agentsMdPath = path.join(projectDir, 'AGENTS.md')
-  const claudeMdPath = path.join(projectDir, 'CLAUDE.md')
+  const agentsMdPath = safePath(projectDir, 'AGENTS.md')
+  const claudeMdPath = safePath(projectDir, 'CLAUDE.md')
   const block = buildAgentRulesBlock()
 
   const agentsMdExists = fs.existsSync(agentsMdPath)
@@ -95,6 +95,21 @@ export function writeAgentFiles(projectDir: string): AgentFilesResult {
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Join `base` with `filename` and verify the result stays within `base`,
+ * preventing path-traversal when `base` originates from user input.
+ */
+function safePath(base: string, filename: string): string {
+  const resolved = path.resolve(base, filename)
+  const resolvedBase = path.resolve(base)
+  if (!resolved.startsWith(resolvedBase + path.sep) && resolved !== resolvedBase) {
+    throw new Error(
+      `Path traversal detected: resolved path ${resolved} escapes base ${resolvedBase}`
+    )
+  }
+  return resolved
+}
 
 function tryReadFile(filePath: string): string | null {
   try {
