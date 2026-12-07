@@ -31,6 +31,10 @@ export async function fetchInlineAsset(options: {
   }
 
   const filePath = resolve(options.distDir, asset.filePath)
+  const resolvedDistDir = resolve(options.distDir)
+  if (!filePath.startsWith(resolvedDistDir + '/')) {
+    return
+  }
   const fileIsReadable = await fs.access(filePath).then(
     () => true,
     () => false
