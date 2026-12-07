@@ -119,8 +119,16 @@ module.exports = function (task) {
 
       const swcOptions = isClient ? swcClientOptions : swcServerOptions
 
-      const filePath = path.join(file.dir, file.base)
+      const safeDir = path.normalize(file.dir).replace(/^(\.\.[/\\])+/, '')
+      const safeBase = path.basename(file.base)
+
+      const filePath = path.join(safeDir, safeBase)
       const fullFilePath = path.join(__dirname, filePath)
+      if (!fullFilePath.startsWith(__dirname + path.sep)) {
+        throw new Error(
+          `Invalid file path: ${filePath} escapes the project directory`
+        )
+      }
       const distFilePath = path.dirname(
         // we must strip src from filePath as it isn't carried into
         // the dist file path
@@ -132,7 +140,7 @@ module.exports = function (task) {
       )
 
       const options = {
-        filename: path.join(file.dir, file.base),
+        filename: path.join(safeDir, safeBase),
         sourceMaps: true,
         inlineSourcesContent: true,
         sourceFileName: path.relative(distFilePath, fullFilePath),
