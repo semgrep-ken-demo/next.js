@@ -2366,7 +2366,7 @@ function cloneObject(obj: any): any {
 
   // RegExp → clone via constructor
   if (obj instanceof RegExp) {
-    return new RegExp(obj.source, obj.flags)
+    return new RegExp(obj)
   }
 
   // Function → just reuse the function reference
