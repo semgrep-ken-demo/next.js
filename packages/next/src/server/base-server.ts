@@ -490,9 +490,22 @@ export default abstract class Server<
       this.fetchHostname = formatHostname(this.hostname)
     }
     this.port = port
+    const sanitizedDistDir = path.normalize(this.nextConfig.distDir).replace(
+      /^(\.\.(\/|\\|$))+/,
+      ''
+    )
+    if (
+      !sanitizedDistDir ||
+      path.isAbsolute(sanitizedDistDir) ||
+      sanitizedDistDir.includes('..')
+    ) {
+      throw new Error(
+        `Invalid distDir provided, the distDir must be a relative path within the project directory. Received: "${this.nextConfig.distDir}"`
+      )
+    }
     this.distDir = path.join(
       /* turbopackIgnore: true */ this.dir,
-      this.nextConfig.distDir
+      sanitizedDistDir
     )
     this.publicDir = this.getPublicDir()
     this.hasStaticDir = !minimalMode && this.getHasStaticDir()
