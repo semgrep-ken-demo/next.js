@@ -1402,7 +1402,7 @@ export default abstract class Server<
                   params
                 )
 
-                req.headers[NEXT_ROUTER_SEGMENT_PREFETCH_HEADER] =
+                req.headers['next-router-segment-prefetch'] =
                   segmentPrefetchRSCRequest
                 addRequestMeta(
                   req,
