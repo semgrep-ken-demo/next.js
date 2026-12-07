@@ -14,7 +14,7 @@ import { EventEmitter } from 'events'
 import { findPageFile } from '../lib/find-page-file'
 import { runDependingOnPageType, isDeferredEntry } from '../../build/entries'
 import { getStaticInfoIncludingLayouts } from '../../build/get-static-info-including-layouts'
-import { join, posix } from 'path'
+import { join, posix, resolve } from 'path'
 import { normalizePathSep } from '../../shared/lib/page-path/normalize-path-sep'
 import { normalizePagePath } from '../../shared/lib/page-path/normalize-page-path'
 import { ensureLeadingSlash } from '../../shared/lib/page-path/ensure-leading-slash'
@@ -48,6 +48,22 @@ import { PAGE_TYPES } from '../../lib/page-types'
 import { getNextFlightSegmentPath } from '../../client/flight-data-helpers'
 import { handleErrorStateResponse } from '../mcp/tools/get-errors'
 import { handlePageMetadataResponse } from '../mcp/tools/get-page-metadata'
+
+function safeJoin(base: string, unsafePath: string): string {
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(unsafePath)) {
+    throw new Error(
+      `Path "${unsafePath}" contains traversal sequences`
+    )
+  }
+  // nosemgrep: path-join-resolve-traversal -- input is validated above
+  const resolved = resolve(base, unsafePath)
+  if (!resolved.startsWith(base + '/') && resolved !== base) {
+    throw new Error(
+      `Resolved path "${resolved}" escapes base directory "${base}"`
+    )
+  }
+  return resolved
+}
 
 const debug = createDebug('next:on-demand-entry-handler')
 
@@ -436,7 +452,7 @@ export async function findPagePathData(
     }
 
     return {
-      filename: join(rootDir, pagePath),
+      filename: safeJoin(rootDir, pagePath),
       bundlePath: bundlePath.slice(1),
       page: pageKey,
     }
@@ -456,7 +472,7 @@ export async function findPagePathData(
         )
         if (globalNotFoundPath) {
           return {
-            filename: join(appDir, globalNotFoundPath),
+            filename: safeJoin(appDir, globalNotFoundPath),
             bundlePath: `app${UNDERSCORE_NOT_FOUND_ROUTE_ENTRY}`,
             page: UNDERSCORE_NOT_FOUND_ROUTE_ENTRY,
           }
@@ -471,7 +487,7 @@ export async function findPagePathData(
         )
         if (notFoundPath) {
           return {
-            filename: join(appDir, notFoundPath),
+            filename: safeJoin(appDir, notFoundPath),
             bundlePath: `app${UNDERSCORE_NOT_FOUND_ROUTE_ENTRY}`,
             page: UNDERSCORE_NOT_FOUND_ROUTE_ENTRY,
           }
@@ -497,7 +513,7 @@ export async function findPagePathData(
       )
 
       return {
-        filename: join(appDir, pagePath),
+        filename: safeJoin(appDir, pagePath),
         bundlePath: posix.join('app', pageUrl),
         page: posix.normalize(pageUrl),
       }
@@ -521,7 +537,7 @@ export async function findPagePathData(
     )
 
     return {
-      filename: join(pagesDir, pagePath),
+      filename: safeJoin(pagesDir, pagePath),
       bundlePath: posix.join('pages', normalizePagePath(pageUrl)),
       page: posix.normalize(pageUrl),
     }
