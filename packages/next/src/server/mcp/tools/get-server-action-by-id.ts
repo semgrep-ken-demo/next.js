@@ -49,8 +49,9 @@ export function registerGetActionByIdTool(server: McpServer, distDir: string) {
           }
         }
 
+        const sanitizedDistDir = distDir.replace(/\.\.[\\/]/g, '')
         const manifestPath = join(
-          distDir,
+          sanitizedDistDir,
           'server',
           'server-reference-manifest.json'
         )
