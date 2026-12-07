@@ -43,12 +43,16 @@ export function hasNecessaryDependencies(
       )
       const pkgDir = dirname(pkgPath)
 
-      resolutions.set(join(p.pkg, 'package.json'), pkgPath)
+      resolutions.set(p.pkg + '/package.json', pkgPath)
 
       if (p.exportsRestrict) {
         const fileNameToVerify = relative(p.pkg, p.file)
         if (fileNameToVerify) {
           const fileToVerify = join(pkgDir, fileNameToVerify)
+          if (!fileToVerify.startsWith(pkgDir + '/')) {
+            missingPackages.push(p)
+            continue
+          }
           if (existsSync(fileToVerify)) {
             resolutions.set(p.pkg, fileToVerify)
           } else {
