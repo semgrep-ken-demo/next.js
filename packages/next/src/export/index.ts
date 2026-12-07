@@ -79,6 +79,20 @@ export class ExportError extends Error {
   code = 'NEXT_EXPORT_ERROR'
 }
 
+function sanitizePath(value: string): string {
+  if (typeof value !== 'string' || value.includes('\0')) {
+    throw new ExportError(
+      `Invalid path: the value must be a string and must not contain null bytes.`
+    )
+  }
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(value)) {
+    throw new ExportError(
+      `Invalid path "${value}": path traversal sequences are not allowed.`
+    )
+  }
+  return value
+}
+
 /**
  * Picks an RDC seed by matching on the params that are
  * already known, so fallback shells use a seed that has already
@@ -195,7 +209,7 @@ async function exportAppImpl(
   span: Span,
   staticWorker?: StaticWorker
 ): Promise<ExportAppResult | null> {
-  dir = resolve(dir)
+  dir = resolve(sanitizePath(dir))
 
   // attempt to load global env values so they are available in next.config.js
   span.traceChild('load-dotenv').traceFn(() => loadEnvConfig(dir, false, Log))
@@ -210,7 +224,7 @@ async function exportAppImpl(
       })
     ))
 
-  const distDir = join(dir, nextConfig.distDir)
+  const distDir = join(dir, sanitizePath(nextConfig.distDir))
   const telemetry = options.buildExport ? null : new Telemetry({ distDir })
 
   if (telemetry) {
