@@ -15,7 +15,7 @@ import path from 'path'
 import http from 'http'
 import https from 'https'
 import os from 'os'
-import { exec } from 'child_process'
+import { execFile } from 'child_process'
 import * as Log from '../../build/output/log'
 import setupDebug from 'next/dist/compiled/debug'
 import { RESTART_EXIT_CODE } from './utils'
@@ -63,8 +63,9 @@ async function getProcessIdUsingPort(port: number): Promise<string | null> {
     try {
       // Use lsof on Unix-like systems (macOS, Linux)
       if (process.platform !== 'win32') {
-        exec(
-          `lsof -ti:${port} -sTCP:LISTEN`,
+        execFile(
+          'lsof',
+          ['-ti:' + String(port), '-sTCP:LISTEN'],
           { signal: processLookupController.signal },
           (error, stdout) => {
             if (error) {
@@ -78,26 +79,27 @@ async function getProcessIdUsingPort(port: number): Promise<string | null> {
         )
       } else {
         // Use netstat on Windows
-        exec(
-          `netstat -ano | findstr /C:":${port} " | findstr LISTENING`,
+        execFile(
+          'netstat',
+          ['-ano'],
           { signal: processLookupController.signal },
           (error, stdout) => {
             if (error) {
               handleError(error)
               return
             }
-            // Clean up output and extract PID
-            const cleanOutput = stdout.replace(/\s+/g, ' ').trim()
-            if (cleanOutput) {
-              const lines = cleanOutput.split('\n')
-              const firstLine = lines[0].trim()
-              if (firstLine) {
-                const parts = firstLine.split(' ')
-                const pid = parts[parts.length - 1]
-                resolve(pid || null)
-              } else {
-                resolve(null)
-              }
+            // Filter output to find the listening port, equivalent to:
+            // netstat -ano | findstr /C:":${port} " | findstr LISTENING
+            const portStr = ':' + String(port) + ' '
+            const matchingLine = stdout
+              .split('\n')
+              .find(
+                (line) => line.includes(portStr) && line.includes('LISTENING')
+              )
+            if (matchingLine) {
+              const parts = matchingLine.replace(/\s+/g, ' ').trim().split(' ')
+              const pid = parts[parts.length - 1]
+              resolve(pid || null)
             } else {
               resolve(null)
             }
