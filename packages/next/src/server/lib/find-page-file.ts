@@ -1,7 +1,7 @@
 import { fileExists } from '../../lib/file-exists'
 import { getPagePaths } from '../../shared/lib/page-path/get-page-paths'
 import { nonNullable } from '../../lib/non-nullable'
-import { join, sep, normalize } from 'path'
+import { join, sep, normalize, resolve } from 'path'
 import { promises as fsPromises } from 'fs'
 import { warn } from '../../build/output/log'
 import { cyan } from '../../lib/picocolors'
@@ -9,10 +9,20 @@ import { isMetadataRouteFile } from '../../lib/metadata/is-metadata-route'
 import { escapeStringRegexp } from '../../shared/lib/escape-regexp'
 import type { PageExtensions } from '../../build/page-extensions-type'
 
+function safeJoin(base: string, ...segments: string[]): string {
+  const resolved = resolve(base, ...segments)
+  if (!resolved.startsWith(base + sep) && resolved !== base) {
+    throw new Error(
+      `Path traversal detected: joined path ${resolved} escapes base ${base}`
+    )
+  }
+  return resolved
+}
+
 async function isTrueCasePagePath(pagePath: string, pagesDir: string) {
   const pageSegments = normalize(pagePath).split(sep).filter(Boolean)
   const segmentExistsPromises = pageSegments.map(async (segment, i) => {
-    const segmentParentDir = join(pagesDir, ...pageSegments.slice(0, i))
+    const segmentParentDir = safeJoin(pagesDir, ...pageSegments.slice(0, i))
     const parentDirEntries = await fsPromises.readdir(segmentParentDir)
     return parentDirEntries.includes(segment)
   })
@@ -39,7 +49,7 @@ export async function findPageFile(
   const [existingPath, ...others] = (
     await Promise.all(
       pagePaths.map(async (path) => {
-        const filePath = join(pagesDir, path)
+        const filePath = safeJoin(pagesDir, path)
         try {
           return (await fileExists(filePath)) ? path : null
         } catch (err: any) {
@@ -60,8 +70,8 @@ export async function findPageFile(
 
   if (others.length > 0) {
     warn(
-      `Duplicate page detected. ${cyan(join('pages', existingPath))} and ${cyan(
-        join('pages', others[0])
+      `Duplicate page detected. ${cyan(`pages${sep}${existingPath}`)} and ${cyan(
+        `pages${sep}${others[0]}`
       )} both resolve to ${cyan(normalizedPagePath)}.`
     )
   }
