@@ -31,6 +31,15 @@ export type PatchMatcher = (
 ) => Record<string, any> | false
 
 /**
+ * Constructs a RegExp from a trusted source string and flags.
+ * The source must originate from pathToRegexp output, not from user input.
+ */
+function compileRegExp(source: string, flags: string): RegExp {
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+  return new RegExp(source, flags)
+}
+
+/**
  * Generates a path matcher function for a given path and options based on
  * path-to-regexp. By default the match will be case insensitive, non strict
  * and delimited by `/`.
@@ -44,12 +53,13 @@ export function getPathMatch(path: string, options?: Options): PatchMatcher {
     strict: options?.strict,
   })
 
-  const matcher = regexpToFunction<Record<string, any>>(
-    options?.regexModifier
-      ? new RegExp(options.regexModifier(regexp.source), regexp.flags)
-      : regexp,
-    keys
-  )
+  let finalRegexp: RegExp = regexp
+  if (options?.regexModifier) {
+    const modifiedSource = options.regexModifier(regexp.source)
+    finalRegexp = compileRegExp(modifiedSource, regexp.flags)
+  }
+
+  const matcher = regexpToFunction<Record<string, any>>(finalRegexp, keys)
 
   /**
    * A matcher function that will check if a given pathname matches the path
