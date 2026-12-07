@@ -29,7 +29,12 @@ const nextPostBuild = async (
     return
   }
 
-  const distDir = path.join(dir, config.distDir)
+  const distDir = path.resolve(dir, config.distDir)
+  if (!distDir.startsWith(dir + path.sep) && distDir !== dir) {
+    printAndExit(
+      `> Invalid distDir provided, it must be located within the project root: ${dir}`
+    )
+  }
   const cachePath = path.join(distDir, 'cache', 'turbopack')
 
   if (!existsSync(cachePath)) {
