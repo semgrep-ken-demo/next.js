@@ -189,6 +189,27 @@ async function startWatcher(
   const { nextConfig, appDir, pagesDir, dir, resetFetch } = opts
   const { useFileSystemPublicRoutes } = nextConfig
 
+  if (dir.indexOf('..') !== -1) {
+    throw new Error(
+      `Invalid project directory "${dir}": must not contain path traversal sequences`
+    )
+  }
+  if (nextConfig.distDir.indexOf('..') !== -1) {
+    throw new Error(
+      `Invalid distDir "${nextConfig.distDir}": must not contain path traversal sequences`
+    )
+  }
+  if (appDir && appDir.indexOf('..') !== -1) {
+    throw new Error(
+      `Invalid appDir "${appDir}": must not contain path traversal sequences`
+    )
+  }
+  if (pagesDir && pagesDir.indexOf('..') !== -1) {
+    throw new Error(
+      `Invalid pagesDir "${pagesDir}": must not contain path traversal sequences`
+    )
+  }
+
   const distDir = path.join(opts.dir, opts.nextConfig.distDir)
 
   setGlobal('distDir', distDir)
