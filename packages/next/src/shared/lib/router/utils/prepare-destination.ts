@@ -4,7 +4,6 @@ import type { NextParsedUrlQuery } from '../../../../server/request-meta'
 import type { RouteHas } from '../../../../lib/load-custom-routes'
 import type { BaseNextRequest } from '../../../../server/base-http'
 
-import { escapeStringRegexp } from '../../escape-regexp'
 import { parseUrl, type ParsedUrl } from './parse-url'
 import {
   INTERCEPTION_ROUTE_MARKERS,
@@ -35,10 +34,7 @@ function getSafeParamName(paramName: string) {
 }
 
 function escapeSegment(str: string, segmentName: string) {
-  return str.replace(
-    new RegExp(`:${escapeStringRegexp(segmentName)}`, 'g'),
-    `__ESC_COLON_${segmentName}`
-  )
+  return str.replaceAll(`:${segmentName}`, `__ESC_COLON_${segmentName}`)
 }
 
 function unescapeSegments(str: string) {
@@ -93,7 +89,8 @@ export function matchHas(
       params[getSafeParamName(key!)] = value
       return true
     } else if (value) {
-      const matcher = new RegExp(`^${hasItem.value}$`)
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- hasItem.value is a developer-provided regex pattern from next.config.js route config, not user input
+      const matcher = new RegExp('^' + hasItem.value + '$')
       const matches = Array.isArray(value)
         ? value.slice(-1)[0].match(matcher)
         : value.match(matcher)
@@ -132,19 +129,27 @@ export function compileNonPath(value: string, params: Params): string {
   for (const key of Object.keys(params)) {
     if (value.includes(`:${key}`)) {
       value = value
-        .replace(
-          new RegExp(`:${key}\\*`, 'g'),
-          `:${key}--ESCAPED_PARAM_ASTERISKS`
-        )
-        .replace(
-          new RegExp(`:${key}\\?`, 'g'),
-          `:${key}--ESCAPED_PARAM_QUESTION`
-        )
-        .replace(new RegExp(`:${key}\\+`, 'g'), `:${key}--ESCAPED_PARAM_PLUS`)
-        .replace(
-          new RegExp(`:${key}(?!\\w)`, 'g'),
-          `--ESCAPED_PARAM_COLON${key}`
-        )
+        .replaceAll(`:${key}*`, `:${key}--ESCAPED_PARAM_ASTERISKS`)
+        .replaceAll(`:${key}?`, `:${key}--ESCAPED_PARAM_QUESTION`)
+        .replaceAll(`:${key}+`, `:${key}--ESCAPED_PARAM_PLUS`)
+      // Replace :key when not followed by a word character
+      let result = ''
+      const search = `:${key}`
+      let i = 0
+      while (i < value.length) {
+        if (
+          value.startsWith(search, i) &&
+          (i + search.length >= value.length ||
+            !/\w/.test(value[i + search.length]))
+        ) {
+          result += `--ESCAPED_PARAM_COLON${key}`
+          i += search.length
+        } else {
+          result += value[i]
+          i++
+        }
+      }
+      value = result
     }
   }
   value = value
