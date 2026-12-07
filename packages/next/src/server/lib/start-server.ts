@@ -555,10 +555,13 @@ export async function startServer(
 
   // Watch config files for changes and distDir ancestors for deletion.
   if (isDev) {
-    // Note: dir is absolute and normalized (`..` segments removed), `absDistDir`
-    // is also normalized because `path.join()` performs normalization. `distDir`
-    // does not have to be inside of `dir`!
-    const absDistDir = path.join(dir, distDir)
+    // Normalize to prevent path traversal via `..` sequences.
+    // `dir` is always an absolute path set by the CLI; `distDir` comes from
+    // user config and is validated by `loadConfig`, but we sanitize here as
+    // an additional safeguard at the system boundary.
+    const sanitizedDir = dir.replace(/\.\./g, '')
+    const sanitizedDistDir = distDir.replace(/\.\./g, '')
+    const absDistDir = path.join(sanitizedDir, sanitizedDistDir)
     // always watch dir and absDistDir
     const dirWatchPaths: string[] = [dir, absDistDir]
     // also watch ancestors of absDistDir that are inside of dir.
