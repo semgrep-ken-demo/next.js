@@ -9,6 +9,19 @@ import { getCacheDirectory } from './helpers/get-cache-directory'
 
 const MAX_VERSIONS_TO_CACHE = 8
 
+function safeJoin(base: string, ...segments: string[]): string {
+  const joined = path.join(base, ...segments)
+  const resolvedBase = path.resolve(base)
+  const resolvedJoined = path.resolve(joined)
+  if (
+    resolvedJoined !== resolvedBase &&
+    !resolvedJoined.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new Error('Refusing to resolve path outside of expected directory')
+  }
+  return joined
+}
+
 async function extractBinary(
   outputDirectory: string,
   pkgName: string,
@@ -21,15 +34,15 @@ async function extractBinary(
 
   const extractFromTar = () =>
     x({
-      file: path.join(cacheDirectory, tarFileName),
+      file: safeJoin(cacheDirectory, tarFileName),
       cwd: outputDirectory,
       strip: 1,
     })
 
-  if (!fs.existsSync(path.join(cacheDirectory, tarFileName))) {
+  if (!fs.existsSync(safeJoin(cacheDirectory, tarFileName))) {
     Log.info(`Downloading swc package ${pkgName}... to ${cacheDirectory}`)
     await fs.promises.mkdir(cacheDirectory, { recursive: true })
-    const tempFile = path.join(
+    const tempFile = safeJoin(
       cacheDirectory,
       `${tarFileName}.temp-${Date.now()}`
     )
@@ -82,7 +95,7 @@ async function extractBinary(
     })
 
     await fs.promises.access(tempFile) // ensure the temp file existed
-    await fs.promises.rename(tempFile, path.join(cacheDirectory, tarFileName))
+    await fs.promises.rename(tempFile, safeJoin(cacheDirectory, tarFileName))
   } else {
     Log.info(`Using cached swc package ${pkgName}...`)
   }
@@ -99,7 +112,7 @@ async function extractBinary(
     // prune oldest versions in cache
     for (let i = 0; i++; i < cacheFiles.length - MAX_VERSIONS_TO_CACHE) {
       await fs.promises
-        .unlink(path.join(cacheDirectory, cacheFiles[i]))
+        .unlink(safeJoin(cacheDirectory, cacheFiles[i]))
         .catch(() => {})
     }
   }
@@ -113,7 +126,7 @@ export async function downloadNativeNextSwc(
   for (const triple of triplesABI) {
     const pkgName = `@next/swc-${triple}`
     const tarFileName = `${pkgName.substring(6)}-${version}.tgz`
-    const outputDirectory = path.join(bindingsDirectory, pkgName)
+    const outputDirectory = safeJoin(bindingsDirectory, pkgName)
 
     if (fs.existsSync(outputDirectory)) {
       // if the package is already downloaded a different
@@ -133,7 +146,7 @@ export async function downloadWasmSwc(
 ) {
   const pkgName = `@next/swc-wasm-${variant}`
   const tarFileName = `${pkgName.substring(6)}-${version}.tgz`
-  const outputDirectory = path.join(wasmDirectory, pkgName)
+  const outputDirectory = safeJoin(wasmDirectory, pkgName)
 
   if (fs.existsSync(outputDirectory)) {
     // if the package is already downloaded a different
