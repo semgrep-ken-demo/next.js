@@ -309,9 +309,11 @@ export function getFormattedDiagnostic(
   isAppDirEnabled?: boolean
 ): string {
   // If the error comes from .next/types/, we handle it specially.
+  const typesDir = path.resolve(baseDir, distDir, 'types')
   const isLayoutOrPageError =
     isAppDirEnabled &&
-    diagnostic.file?.fileName.startsWith(path.join(baseDir, distDir, 'types'))
+    typesDir.startsWith(path.resolve(baseDir) + path.sep) &&
+    diagnostic.file?.fileName.startsWith(typesDir)
 
   let message = ''
 
