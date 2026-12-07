@@ -6,6 +6,7 @@ import { FileCacheRouteMatcherProvider } from './file-cache-route-matcher-provid
 import { DevAppNormalizers } from '../../normalizers/built/app'
 import { normalizeCatchAllRoutes } from '../../../build/normalize-catchall-routes'
 import { compareAppPaths } from '../../../shared/lib/router/utils/app-paths'
+import { escapeStringRegexp } from '../../../shared/lib/escape-regexp'
 
 export class DevAppPageRouteMatcherProvider extends FileCacheRouteMatcherProvider<AppPageRouteMatcher> {
   private readonly expression: RegExp
@@ -25,7 +26,7 @@ export class DevAppPageRouteMatcherProvider extends FileCacheRouteMatcherProvide
     // Match any page file that ends with `/page.${extension}` or `/default.${extension}` under the app
     // directory.
     this.expression = new RegExp(
-      `[/\\\\](page|default)\\.(?:${extensions.join('|')})$`
+      `[/\\\\](page|default)\\.(?:${extensions.map((ext) => escapeStringRegexp(ext)).join('|')})$`
     )
     this.isTurbopack = isTurbopack
   }
