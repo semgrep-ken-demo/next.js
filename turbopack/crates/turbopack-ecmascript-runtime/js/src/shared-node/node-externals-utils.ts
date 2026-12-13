@@ -24,9 +24,17 @@ const ABSOLUTE_ROOT = path.resolve(__filename, relativePathToDistRoot)
  * `__dirname` or `import.meta.url` that Turbopack will not embeds in compile time.
  * See ImportMetaBinding::code_generation for the usage.
  */
+function sanitizeModulePath(modulePath: string): string {
+  const normalized = path.normalize(modulePath)
+  if (path.isAbsolute(normalized) || normalized.startsWith('..')) {
+    throw new Error('#{modulePath} escapes the application root')
+  }
+  return normalized
+}
+
 function resolveAbsolutePath(modulePath?: string): string {
   if (modulePath) {
-    return path.join(ABSOLUTE_ROOT, modulePath)
+    return path.join(ABSOLUTE_ROOT, sanitizeModulePath(modulePath))
   }
   return ABSOLUTE_ROOT
 }
