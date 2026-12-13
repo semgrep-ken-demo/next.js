@@ -3,7 +3,7 @@
  */
 
 import type { Channel as Ipc } from '../types'
-import { relative, isAbsolute, join, sep } from 'path'
+import { relative, isAbsolute, join, resolve, sep } from 'path'
 import { type StructuredError } from '../error'
 import { type StackFrame } from '../compiled/stacktrace-parser'
 
@@ -60,10 +60,16 @@ export const toPath = (file: string) => {
   return sep !== '/' ? relPath.replaceAll(sep, '/') : relPath
 }
 export const fromPath = (path: string) => {
-  return join(
+  const resolved = resolve(
     /* turbopackIgnore: true */ contextDir,
     sep !== '/' ? path.replaceAll('/', sep) : path
   )
+  if (!resolved.startsWith(contextDir + sep) && resolved !== contextDir) {
+    throw new Error(
+      `Cannot depend on path (${path}) outside of root directory (${contextDir})`
+    )
+  }
+  return resolved
 }
 
 // Patch process.env to track which env vars are read
