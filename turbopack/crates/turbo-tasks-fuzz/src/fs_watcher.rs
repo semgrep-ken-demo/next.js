@@ -515,6 +515,7 @@ fn create_directory_tree(
     depth: usize,
     width: usize,
 ) -> anyhow::Result<()> {
+    let parent = parent.canonicalize()?;
     let mut rng = rand::rng();
     let mut rand_buf = [0; 16];
     for child_id in 0..width {
