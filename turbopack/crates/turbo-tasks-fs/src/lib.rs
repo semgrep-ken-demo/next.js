@@ -834,6 +834,14 @@ impl FileSystem for DiskFileSystem {
         }
         let full_path = self.to_sys_path(&fs_path);
 
+        if !full_path.starts_with(self.inner.root_path()) {
+            bail!(
+                "read_link path {:?} escapes filesystem root {:?}",
+                full_path,
+                self.inner.root_path()
+            );
+        }
+
         self.inner.register_read_invalidator(&full_path).await?;
 
         let _lock = self.inner.lock_path(&full_path).await;
