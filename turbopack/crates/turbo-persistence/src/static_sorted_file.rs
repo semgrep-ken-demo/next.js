@@ -218,7 +218,10 @@ impl StaticSortedFile {
     /// It's lazy read on demand.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let base = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve database path {}", db_path.display()))?;
+        let path = base.join(&filename);
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
@@ -780,7 +783,10 @@ impl StaticSortedFileIter {
     /// eliminating all atomic refcounting during iteration.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let base = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve database path {}", db_path.display()))?;
+        let path = base.join(&filename);
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
