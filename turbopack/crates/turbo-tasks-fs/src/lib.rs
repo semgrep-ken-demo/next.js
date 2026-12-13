@@ -720,6 +720,14 @@ impl FileSystem for DiskFileSystem {
         }
         let full_path = self.to_sys_path(&fs_path);
 
+        // Defense-in-depth: verify the resolved path stays within the filesystem root
+        if !full_path
+            .normalize_lexically()
+            .is_ok_and(|n| n.starts_with(self.inner.root_path()))
+        {
+            return Ok(FileContent::NotFound.cell());
+        }
+
         self.inner.register_read_invalidator(&full_path).await?;
 
         let _lock = self.inner.lock_path(&full_path).await;
