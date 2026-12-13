@@ -86,10 +86,13 @@ async fn main_inner(args: Arguments) -> Result<()> {
 
         let subscriber = subscriber.with(FilterLayer::try_new(&trace).unwrap());
 
-        let internal_dir = args
+        let base_dir = args
             .dir()
-            .unwrap_or_else(|| Path::new("."))
-            .join(".turbopack");
+            .unwrap_or_else(|| Path::new("."));
+        let base_dir = std::fs::canonicalize(base_dir)
+            .context("Unable to resolve directory")
+            .unwrap();
+        let internal_dir = base_dir.join(".turbopack");
         std::fs::create_dir_all(&internal_dir)
             .context("Unable to create .turbopack directory")
             .unwrap();
