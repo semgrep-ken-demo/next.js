@@ -267,6 +267,9 @@ impl MetaFile {
     }
 
     fn open_internal(db_path: PathBuf, sequence_number: u32, path: &Path) -> Result<Self> {
+        if !path.starts_with(&db_path) {
+            bail!("Meta file path is outside the database directory");
+        }
         let file = File::open(path).context("Failed to open meta file")?;
         let mmap = unsafe { MmapOptions::new().map(&file) }.context("Failed to mmap")?;
         #[cfg(unix)]
