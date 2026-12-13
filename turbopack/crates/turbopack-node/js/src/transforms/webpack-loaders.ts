@@ -71,6 +71,20 @@ const {
 
 const contextDir = process.cwd()
 
+function ensureWithinDirectory(base: string, target: string): string {
+  // nosemgrep: path-join-resolve-traversal -- this function IS the sanitizer
+  const resolvedBase = pathResolve(base)
+  // nosemgrep: path-join-resolve-traversal -- validated by the check below
+  const resolved = pathResolve(resolvedBase, target)
+  if (
+    resolved !== resolvedBase &&
+    !resolved.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new Error('Path traversal is not allowed')
+  }
+  return resolved
+}
+
 const LogType = Object.freeze({
   error: 'error',
   warn: 'warn',
@@ -165,7 +179,7 @@ const transform = (
   sourceMap: boolean
 ) => {
   return new Promise((resolve, reject) => {
-    const resource = pathResolve(contextDir, name)
+    const resource = ensureWithinDirectory(contextDir, name)
     const resourceDir = dirname(resource)
 
     const loadersWithOptions = loaders.map((loader) =>
@@ -199,14 +213,15 @@ const transform = (
           },
           fs: {
             readFile(p: string, optionsOrCb: any, maybeCb: any) {
+              const safePath = ensureWithinDirectory(contextDir, p)
               ipc
                 .sendRequest({
                   type: 'trackFileRead',
-                  file: relative(contextDir, pathResolve(p)),
+                  file: relative(contextDir, safePath),
                 })
                 .then(
                   () => {
-                    fs.readFile(p, optionsOrCb, maybeCb)
+                    fs.readFile(safePath, optionsOrCb, maybeCb)
                   },
                   (err) => {
                     ipc.sendError(err)
