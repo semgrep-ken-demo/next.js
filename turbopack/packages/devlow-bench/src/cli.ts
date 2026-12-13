@@ -1,6 +1,6 @@
 import minimist from 'minimist'
 import { setCurrentScenarios } from './describe.js'
-import { join } from 'path'
+import { resolve } from 'path'
 import { Scenario, ScenarioVariant, runScenarios } from './index.js'
 import compose from './interfaces/compose.js'
 import { groupRows, printComparison } from './compare.js'
@@ -124,8 +124,15 @@ async function runRunSubcommand(argv: string[]): Promise<void> {
   const scenarios: Scenario[] = []
   setCurrentScenarios(scenarios)
 
-  for (const path of args._) {
-    await import(pathToFileURL(join(process.cwd(), path)).toString())
+  for (const scenarioPath of args._) {
+    const cwd = process.cwd()
+    const fullPath = resolve(cwd, scenarioPath)
+    if (!fullPath.startsWith(cwd + '/')) {
+      throw new Error(
+        `Scenario path "${scenarioPath}" resolves outside the working directory`
+      )
+    }
+    await import(pathToFileURL(fullPath).toString())
   }
 
   setCurrentScenarios(null)
