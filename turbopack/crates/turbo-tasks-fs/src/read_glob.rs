@@ -247,20 +247,37 @@ pub mod tests {
         target: Q,
         path: P,
     ) -> std::io::Result<()> {
-        assert!(target.as_ref().is_absolute());
-        let _ = std::fs::remove_dir(&path);
-        let _ = std::fs::remove_file(&path);
+        let target = target.as_ref();
+        let path = path.as_ref();
+        assert!(target.is_absolute());
+        assert!(
+            !target
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir)),
+            "target path must not contain '..' components: {target:?}"
+        );
+        assert!(
+            !path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir)),
+            "symlink path must not contain '..' components: {path:?}"
+        );
+        let _ = std::fs::remove_dir(path);
+        let _ = std::fs::remove_file(path);
 
         #[cfg(unix)]
         {
+            // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path
             std::os::unix::fs::symlink(target, path)
         }
         #[cfg(windows)]
         {
-            let metadata = std::fs::metadata(&target).ok();
+            let metadata = std::fs::metadata(target).ok();
             if metadata.is_none_or(|m| m.is_file()) {
+                // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path
                 std::os::windows::fs::symlink_file(target, path)
             } else {
+                // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path
                 std::os::windows::fs::junction_point(target, path)
             }
         }
