@@ -745,6 +745,15 @@ impl FileSystem for DiskFileSystem {
             return Ok(RawDirectoryContent::not_found());
         }
         let full_path = self.to_sys_path(&fs_path);
+        let full_path = full_path
+            .normalize_lexically()
+            .with_context(|| format!("normalizing directory path {full_path:?}"))?;
+        if !full_path.starts_with(self.inner.root_path()) {
+            bail!(
+                "directory path {full_path:?} escapes the filesystem root {:?}",
+                self.inner.root_path()
+            );
+        }
 
         self.inner.register_dir_invalidator(&full_path).await?;
 
