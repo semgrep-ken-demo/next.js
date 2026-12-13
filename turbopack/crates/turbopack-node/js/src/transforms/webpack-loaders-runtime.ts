@@ -61,9 +61,15 @@ export function evaluateBundle(result: ImportModuleResult): any {
   function inMemoryRequire(fromPath: string, request: string): any {
     let resolved: string
     if (request.startsWith('/')) {
-      resolved = request
+      resolved = path.normalize(request)
     } else if (request.startsWith('./') || request.startsWith('../')) {
-      resolved = path.resolve(path.dirname(fromPath), request)
+      const base = path.dirname(fromPath)
+      resolved = path.normalize(base + '/' + request)
+      if (!resolved.startsWith('/')) {
+        throw new Error(
+          `importModule: path traversal detected: ${resolved} (required from ${fromPath})`
+        )
+      }
     } else {
       // Intercept 'fs' to return the patched version when binary
       // assets are present (needed for WASM loading)
