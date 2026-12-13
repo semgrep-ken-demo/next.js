@@ -1,6 +1,6 @@
 use std::{path::PathBuf, sync::Arc};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use bincode::{Decode, Encode};
 use serde::Deserialize;
@@ -64,9 +64,15 @@ impl CustomTransformer for RelayTransformer {
     async fn transform(&self, program: &mut Program, ctx: &TransformContext<'_>) -> Result<()> {
         // If user supplied artifact_directory, it should be resolvable already.
         // Otherwise, supply default relative path (./__generated__)
+        let file_parent = ctx.file_path.parent();
+        if !file_parent.is_inside_or_equal_ref(&self.project_path) {
+            bail!(
+                "File path {} is outside the project directory",
+                ctx.file_name_str
+            );
+        }
         let path_to_proj = PathBuf::from(
-            ctx.file_path
-                .parent()
+            file_parent
                 .get_relative_path_to(&self.project_path)
                 .context("Expected relative path to relay artifact")?,
         );
