@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Component, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -34,6 +37,23 @@ pub enum RelayLanguage {
 pub struct RelayTransformer {
     config: Arc<swc_relay::Config>,
     project_path: FileSystemPath,
+}
+
+fn normalize_path(path: &str) -> PathBuf {
+    PathBuf::from(path)
+        .components()
+        .fold(PathBuf::new(), |mut acc, comp| {
+            match comp {
+                Component::ParentDir => {
+                    acc.pop();
+                }
+                Component::Normal(c) => acc.push(c),
+                Component::RootDir => acc.push(Component::RootDir),
+                Component::Prefix(p) => acc.push(p.as_os_str()),
+                Component::CurDir => {}
+            }
+            acc
+        })
 }
 
 impl RelayTransformer {
@@ -73,7 +93,7 @@ impl CustomTransformer for RelayTransformer {
 
         program.mutate(swc_relay::relay(
             self.config.clone(),
-            FileName::Real(PathBuf::from(ctx.file_name_str)),
+            FileName::Real(normalize_path(ctx.file_name_str)),
             path_to_proj,
             // [TODO]: pages_dir comes through next-swc-loader
             // https://github.com/vercel/next.js/blob/ea472e8058faea8ebdab2ef6d3aab257a1f0d11c/packages/next/src/build/webpack-config.ts#L792
