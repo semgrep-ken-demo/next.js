@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde_json::json;
 
 use crate::util::command;
@@ -31,12 +31,14 @@ impl std::fmt::Display for NpmPackage<'_> {
 }
 
 pub fn install(install_dir: &Path, packages: &[NpmPackage<'_>]) -> Result<()> {
+    let install_dir = install_dir
+        .canonicalize()
+        .context("install_dir does not exist or is not accessible")?;
+
     if !fs::metadata(install_dir.join("package.json"))
         .map(|metadata| metadata.is_file())
         .unwrap_or(false)
     {
-        // Create a simple package.json if one doesn't exist
-
         let package_json = json!({
             "private": true,
             "version": "0.0.0",
@@ -49,8 +51,6 @@ pub fn install(install_dir: &Path, packages: &[NpmPackage<'_>]) -> Result<()> {
     let mut args = vec![
         "install".to_owned(),
         "--force".to_owned(),
-        // install-links will copy local dependencies into the node_modules folder instead of
-        // symlinking, which fixes our root detection.
         "--install-links".to_owned(),
         "true".to_owned(),
     ];
@@ -63,7 +63,7 @@ pub fn install(install_dir: &Path, packages: &[NpmPackage<'_>]) -> Result<()> {
 
     let npm = command("npm")
         .args(args)
-        .current_dir(install_dir)
+        .current_dir(&install_dir)
         .output()?;
 
     if !npm.status.success() {
