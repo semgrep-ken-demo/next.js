@@ -423,7 +423,11 @@ fn iter_key_block_entry_types(
 /// Analyze an SST file and return entry type statistics
 fn analyze_sst_file(db_path: &Path, info: &SstInfo) -> Result<SstStats> {
     let filename = format!("{:08}.sst", info.sequence_number);
-    let path = db_path.join(&filename);
+    let sanitized = Path::new(&filename);
+    if sanitized.file_name() != Some(sanitized.as_os_str()) {
+        bail!("Invalid SST filename: {}", filename);
+    }
+    let path = db_path.join(sanitized);
 
     let file = File::open(&path).with_context(|| format!("Failed to open {}", filename))?;
     let file_size = file.metadata()?.len();
