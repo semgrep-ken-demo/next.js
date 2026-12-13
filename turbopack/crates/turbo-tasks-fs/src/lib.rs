@@ -170,6 +170,24 @@ pub fn validate_path_length(path: &Path) -> Result<Cow<'_, Path>> {
         .with_context(|| format!("path length for file {path:?} exceeds max length of filesystem"))
 }
 
+/// Validates that `path` does not escape `root` via path traversal (e.g. `..` segments).
+///
+/// Both paths are compared lexically after normalization — no symlink resolution is performed, so
+/// this is safe even when the target does not yet exist on disk.
+fn validate_path_is_in_root(path: &Path, root: &Path) -> Result<()> {
+    let normalized = path.normalize_lexically().unwrap_or_else(|_| path.to_path_buf());
+    let normalized = simplified(&normalized);
+    let root = simplified(root);
+    if !normalized.starts_with(root) {
+        bail!(
+            "path {path:?} escapes the filesystem root {root:?}",
+            path = normalized,
+            root = root,
+        );
+    }
+    Ok(())
+}
+
 trait ConcurrencyLimitedExt {
     type Output;
     async fn concurrency_limited(self, semaphore: &tokio::sync::Semaphore) -> Self::Output;
@@ -1019,6 +1037,7 @@ impl FileSystem for DiskFileSystem {
                 content: &ReadRef<PersistedFileContent>,
             ) -> anyhow::Result<()> {
                 let full_path = validate_path_length(&self.full_path)?;
+                validate_path_is_in_root(&full_path, self.inner.root_path())?;
 
                 let _lock = self.inner.lock_path(&full_path).await;
 
@@ -1234,6 +1253,7 @@ impl FileSystem for DiskFileSystem {
         impl CapturedWriteLinkEffect {
             async fn apply_inner(&self, content: &ReadRef<LinkContent>) -> anyhow::Result<()> {
                 let full_path = validate_path_length(&self.full_path)?;
+                validate_path_is_in_root(&full_path, self.inner.root_path())?;
 
                 let _lock = self.inner.lock_path(&full_path).await;
 
