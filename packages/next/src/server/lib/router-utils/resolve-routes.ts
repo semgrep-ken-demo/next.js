@@ -864,8 +864,9 @@ export function getResolveRoutes(
           // headers.
           const parsedDestinationOrigin = parsedDestination.origin
           const isAllowedOrigin = parsedDestinationOrigin
-            ? config.experimental.clientParamParsingOrigins?.some((origin) =>
-                new RegExp(origin).test(parsedDestinationOrigin)
+            ? config.experimental.clientParamParsingOrigins?.some(
+                (allowedOrigin) =>
+                  parsedDestinationOrigin === allowedOrigin
               )
             : false
 
