@@ -6,6 +6,10 @@ import fs from 'fs'
 // https://github.com/microsoft/playwright/blob/7d924470d397975a74a19184c136b3573a974e13/packages/playwright-core/src/utils/registry.ts#L141
 export function getCacheDirectory(fileDirectory: string, envPath?: string) {
   let result
+  const sanitizedFileDirectory = fileDirectory.replace(
+    /(\.\.(\/|\\))+/g,
+    ''
+  )
 
   if (envPath) {
     result = envPath
@@ -38,7 +42,7 @@ export function getCacheDirectory(fileDirectory: string, envPath?: string) {
         process.exit(0)
       }
     }
-    result = path.join(systemCacheDirectory, fileDirectory)
+    result = path.join(systemCacheDirectory, sanitizedFileDirectory)
   }
 
   if (!path.isAbsolute(result)) {
@@ -47,7 +51,8 @@ export function getCacheDirectory(fileDirectory: string, envPath?: string) {
     //   - so that registry directory matches between installation and execution.
     // INIT_CWD points to the root of `npm/yarn install` and is probably what
     // the user meant when typing the relative path.
-    result = path.resolve(process.env['INIT_CWD'] || process.cwd(), result)
+    const baseDir = process.cwd()
+    result = path.resolve(baseDir, result.replace(/(\.\.(\/|\\))+/g, ''))
   }
   return result
 }
