@@ -42,6 +42,15 @@ import { trace, initializeTraceState, exportTraceState } from '../trace'
 import { traceId } from '../trace/shared'
 import { Bundler, parseBundlerArgs } from '../lib/bundler'
 
+function sanitizePath(p: string): string {
+  if (p.indexOf('..') !== -1) {
+    throw new Error(
+      'Path must not contain ".." segments to prevent path traversal: ' + p
+    )
+  }
+  return p
+}
+
 export type NextDevOptions = {
   disableSourceMaps: boolean
   // Commander is not putting `--inspect` through the arg parser
@@ -147,7 +156,7 @@ const handleSessionStop = async (signal: NodeJS.Signals | number | null) => {
         typeof import('../telemetry/storage').Telemetry
       >) ||
       new Telemetry({
-        distDir: path.join(dir, distDir || '.next'),
+        distDir: path.join(sanitizePath(dir), sanitizePath(distDir || '.next')),
       })
 
     telemetry.record(
@@ -416,7 +425,7 @@ const nextDev = async (
           ...(options.experimentalCpuProf
             ? {
                 NEXT_CPU_PROF: '1',
-                NEXT_CPU_PROF_DIR: path.join(dir, '.next-profiles'),
+                NEXT_CPU_PROF_DIR: path.join(sanitizePath(dir), '.next-profiles'),
                 __NEXT_PRIVATE_CPU_PROFILE: 'dev-server',
               }
             : undefined),
@@ -494,9 +503,9 @@ const nextDev = async (
 
         if (key && cert) {
           certificate = {
-            key: path.resolve(key),
-            cert: path.resolve(cert),
-            rootCA: rootCA ? path.resolve(rootCA) : undefined,
+            key: path.resolve(sanitizePath(key)),
+            cert: path.resolve(sanitizePath(cert)),
+            rootCA: rootCA ? path.resolve(sanitizePath(rootCA)) : undefined,
           }
         } else {
           certificate = await createSelfSignedCertificate(host)
@@ -547,7 +556,7 @@ function writeDevState(): void {
     const gitBranch = getGitBranch(dir)
     state[dir] = {
       stopTime: Date.now(),
-      distDirPath: path.join(dir, distDir ?? '.next'),
+      distDirPath: path.join(sanitizePath(dir), sanitizePath(distDir ?? '.next')),
       ...(gitBranch ? { gitBranch } : {}),
     }
 
