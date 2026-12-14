@@ -85,15 +85,16 @@ export const buildCustomRoute = <T>(
   const match = getPathMatch(item.source, {
     strict: true,
     removeUnnamedParams: true,
-    regexModifier: (regex: string) => {
+    regexModifier: (regex: RegExp) => {
+      let source = regex.source
       if (!(item as any).internal) {
-        regex = modifyRouteRegex(
-          regex,
+        source = modifyRouteRegex(
+          source,
           type === 'redirect' ? restrictedRedirectPaths : undefined
         )
       }
-      builtRegex = regex
-      return builtRegex
+      builtRegex = source
+      return new RegExp(source, regex.flags)
     },
     sensitive: caseSensitive,
   })
