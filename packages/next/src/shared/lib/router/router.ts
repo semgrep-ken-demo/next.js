@@ -99,6 +99,18 @@ interface MiddlewareEffectParams<T extends FetchDataOutput> {
   router: Router
 }
 
+const compiledRegExpCache = new Map<string, RegExp>()
+
+function getCompiledRegExp(pattern: string): RegExp {
+  let compiled = compiledRegExpCache.get(pattern)
+  if (!compiled) {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- patterns are build-time middleware matchers, not user input
+    compiled = new RegExp(pattern)
+    compiledRegExpCache.set(pattern, compiled)
+  }
+  return compiled
+}
+
 export async function matchesMiddleware<T extends FetchDataOutput>(
   options: MiddlewareEffectParams<T>
 ): Promise<boolean> {
@@ -119,7 +131,7 @@ export async function matchesMiddleware<T extends FetchDataOutput>(
   // Check only path match on client. Matching "has" should be done on server
   // where we can access more info such as headers, HttpOnly cookie, etc.
   return matchers.some((m) =>
-    new RegExp(m.regexp).test(asWithBasePathAndLocale)
+    getCompiledRegExp(m.regexp).test(asWithBasePathAndLocale)
   )
 }
 
