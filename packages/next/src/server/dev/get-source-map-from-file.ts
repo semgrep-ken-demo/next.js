@@ -23,9 +23,9 @@ function getSourceMapUrl(fileContents: string): string | null {
 export async function getSourceMapFromFile(
   filename: string
 ): Promise<RawSourceMap | undefined> {
-  filename = filename.startsWith('file://')
-    ? url.fileURLToPath(filename)
-    : filename
+  filename = path.normalize(
+    filename.startsWith('file://') ? url.fileURLToPath(filename) : filename
+  )
 
   let fileContents: string
 
@@ -69,9 +69,16 @@ export async function getSourceMapFromFile(
     }
   }
 
+  const decodedSourceUrl = path.normalize(decodeURIComponent(sourceUrl))
+  if (path.isAbsolute(decodedSourceUrl) || decodedSourceUrl.startsWith('..')) {
+    throw new Error(
+      `Source map URL for ${filename} points outside its directory: ${sourceUrl}.`
+    )
+  }
+
   const sourceMapFilename = path.resolve(
     path.dirname(filename),
-    decodeURIComponent(sourceUrl)
+    decodedSourceUrl
   )
 
   try {
