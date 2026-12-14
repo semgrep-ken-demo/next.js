@@ -187,9 +187,19 @@ async function startWatcher(
   }
 ) {
   const { nextConfig, appDir, pagesDir, dir, resetFetch } = opts
+  if (dir.indexOf('..') >= 0) {
+    throw new Error(
+      'Invalid project directory: path must not contain ".."'
+    )
+  }
+  if (nextConfig.distDir.indexOf('..') >= 0) {
+    throw new Error(
+      'Invalid "distDir" configuration: must not traverse above the project root'
+    )
+  }
   const { useFileSystemPublicRoutes } = nextConfig
 
-  const distDir = path.join(opts.dir, opts.nextConfig.distDir)
+  const distDir = path.join(dir, nextConfig.distDir)
 
   setGlobal('distDir', distDir)
   setGlobal('phase', PHASE_DEVELOPMENT_SERVER)
@@ -372,11 +382,11 @@ async function startWatcher(
     const rootDir = pagesDir || appDir
     const files = [
       ...getPossibleMiddlewareFilenames(
-        path.join(rootDir!, '..'),
+        path.dirname(rootDir!),
         nextConfig.pageExtensions
       ),
       ...getPossibleInstrumentationHookFilenames(
-        path.join(rootDir!, '..'),
+        path.dirname(rootDir!),
         nextConfig.pageExtensions
       ),
     ]
