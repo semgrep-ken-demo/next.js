@@ -19,8 +19,12 @@ export function init(opts: {
   const projectDir = opts.info.project.getCurrentDirectory()
   ts = opts.ts
   info = opts.info
+  const escapedProjectDir = projectDir
+    .split(/[\\/]/)
+    .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[\\\\/]')
   appDirRegExp = new RegExp(
-    '^' + (projectDir + '(/src)?/app').replace(/[\\/]/g, '[\\/]')
+    '^' + escapedProjectDir + '([\\\\/]src)?[\\\\/]app'
   )
 
   log('Initialized Next.js TypeScript plugin: ' + projectDir)
