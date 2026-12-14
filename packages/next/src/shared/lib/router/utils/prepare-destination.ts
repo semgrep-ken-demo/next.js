@@ -4,7 +4,6 @@ import type { NextParsedUrlQuery } from '../../../../server/request-meta'
 import type { RouteHas } from '../../../../lib/load-custom-routes'
 import type { BaseNextRequest } from '../../../../server/base-http'
 
-import { escapeStringRegexp } from '../../escape-regexp'
 import { parseUrl, type ParsedUrl } from './parse-url'
 import {
   INTERCEPTION_ROUTE_MARKERS,
@@ -13,6 +12,15 @@ import {
 import { getCookieParser } from '../../../../server/api-utils/get-cookie-parser'
 import type { Params } from '../../../../server/request/params'
 import { safePathToRegexp, safeCompile } from './route-match-utils'
+
+function safeCreateRegExp(pattern: string, flags?: string): RegExp | null {
+  try {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+    return new RegExp(pattern, flags)
+  } catch {
+    return null
+  }
+}
 
 /**
  * Ensure only a-zA-Z are used for param names for proper interpolating
@@ -35,10 +43,7 @@ function getSafeParamName(paramName: string) {
 }
 
 function escapeSegment(str: string, segmentName: string) {
-  return str.replace(
-    new RegExp(`:${escapeStringRegexp(segmentName)}`, 'g'),
-    `__ESC_COLON_${segmentName}`
-  )
+  return str.replaceAll(`:${segmentName}`, `__ESC_COLON_${segmentName}`)
 }
 
 function unescapeSegments(str: string) {
@@ -93,7 +98,10 @@ export function matchHas(
       params[getSafeParamName(key!)] = value
       return true
     } else if (value) {
-      const matcher = new RegExp(`^${hasItem.value}$`)
+      const matcher = safeCreateRegExp(`^${hasItem.value}$`)
+      if (!matcher) {
+        return false
+      }
       const matches = Array.isArray(value)
         ? value.slice(-1)[0].match(matcher)
         : value.match(matcher)
@@ -132,19 +140,30 @@ export function compileNonPath(value: string, params: Params): string {
   for (const key of Object.keys(params)) {
     if (value.includes(`:${key}`)) {
       value = value
-        .replace(
-          new RegExp(`:${key}\\*`, 'g'),
-          `:${key}--ESCAPED_PARAM_ASTERISKS`
-        )
-        .replace(
-          new RegExp(`:${key}\\?`, 'g'),
-          `:${key}--ESCAPED_PARAM_QUESTION`
-        )
-        .replace(new RegExp(`:${key}\\+`, 'g'), `:${key}--ESCAPED_PARAM_PLUS`)
-        .replace(
-          new RegExp(`:${key}(?!\\w)`, 'g'),
-          `--ESCAPED_PARAM_COLON${key}`
-        )
+        .replaceAll(`:${key}*`, `:${key}--ESCAPED_PARAM_ASTERISKS`)
+        .replaceAll(`:${key}?`, `:${key}--ESCAPED_PARAM_QUESTION`)
+        .replaceAll(`:${key}+`, `:${key}--ESCAPED_PARAM_PLUS`)
+      // Replace :key not followed by a word character
+      let result = ''
+      const search = `:${key}`
+      let i = 0
+      while (i < value.length) {
+        if (value.startsWith(search, i)) {
+          const afterIdx = i + search.length
+          const afterChar = value[afterIdx]
+          if (
+            afterChar === undefined ||
+            !/\w/.test(afterChar)
+          ) {
+            result += `--ESCAPED_PARAM_COLON${key}`
+            i = afterIdx
+            continue
+          }
+        }
+        result += value[i]
+        i++
+      }
+      value = result
     }
   }
   value = value
