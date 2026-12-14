@@ -248,6 +248,9 @@ export async function createOriginalStackFrame({
       : sourcePosition.source) || source.moduleURL
   )
   const filePath = path.resolve(rootDirectory, sourcePath)
+  if (!filePath.startsWith(path.resolve(rootDirectory) + path.sep)) {
+    return null
+  }
   const resolvedFilePath = path.relative(rootDirectory, filePath)
 
   const traced: IgnorableStackFrame = {
@@ -651,6 +654,12 @@ export function getOverlayMiddleware(options: {
           isSrcDir ? 'src' : '',
           relativeFilePath
         )
+        const resolvedAppPath = path.resolve(rootDirectory, appPath)
+        if (
+          !resolvedAppPath.startsWith(path.resolve(rootDirectory) + path.sep)
+        ) {
+          return middlewareResponse.badRequest(res)
+        }
         openEditorResult = await openFileInEditor(appPath, 1, 1, rootDirectory)
       } else {
         // TODO: How do we differentiate layers and actual file paths with round brackets?
