@@ -30,6 +30,20 @@ const requiredPackagesByTestRunner: {
   ],
 }
 
+function safeJoinPath(base: string, ...segments: string[]): string {
+  const resolvedBase = path.resolve(base)
+  const resolved = path.resolve(resolvedBase, ...segments)
+  if (
+    resolved !== resolvedBase &&
+    !resolved.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new Error(
+      `Path "${resolved}" escapes base directory "${resolvedBase}"`
+    )
+  }
+  return resolved
+}
+
 export async function nextTest(
   directory?: string,
   testRunnerArgs: string[] = [],
@@ -101,7 +115,7 @@ async function checkRequiredDeps(
     await installDependencies(baseDir, deps.missing, true)
 
     const playwright = spawn(
-      path.join(baseDir, 'node_modules', '.bin', 'playwright'),
+      safeJoinPath(baseDir, 'node_modules', '.bin', 'playwright'),
       ['install'],
       {
         cwd: baseDir,
@@ -158,7 +172,7 @@ async function runPlaywright(
       : 'playwright.config.js'
 
     writeFileSync(
-      path.join(baseDir, playwrightConfigFilename),
+      safeJoinPath(baseDir, playwrightConfigFilename),
       defaultPlaywrightConfig(isUsingTypeScript)
     )
 
@@ -168,7 +182,7 @@ async function runPlaywright(
     )
   } else {
     const playwright = spawn(
-      path.join(baseDir, 'node_modules', '.bin', 'playwright'),
+      safeJoinPath(baseDir, 'node_modules', '.bin', 'playwright'),
       ['test', ...testRunnerArgs],
       {
         cwd: baseDir,
