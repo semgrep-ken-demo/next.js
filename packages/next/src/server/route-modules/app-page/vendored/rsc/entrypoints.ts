@@ -14,7 +14,7 @@ function getAltProxyForBindingsDEV(
 ) {
   if (process.env.NODE_ENV === 'development') {
     const altType = type === 'Turbopack' ? 'Webpack' : 'Turbopack'
-    const altPkg = pkg.replace(new RegExp(type, 'gi'), altType.toLowerCase())
+    const altPkg = pkg.replace(type.toLowerCase(), altType.toLowerCase())
 
     return new Proxy(
       {},
