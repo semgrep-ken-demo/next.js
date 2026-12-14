@@ -1,7 +1,7 @@
 import type { Socket } from 'net'
 import { mkdir, writeFile } from 'fs/promises'
 import * as inspector from 'inspector'
-import { join, extname, relative } from 'path'
+import { join, extname, relative, resolve } from 'path'
 import { pathToFileURL } from 'url'
 
 import ws from 'next/dist/compiled/ws'
@@ -136,6 +136,17 @@ import {
   sendSerializedErrorsToClientForHtmlRequest,
   setErrorsRscStreamForHtmlRequest,
 } from './serialized-errors'
+
+function safeJoin(base: string, ...segments: string[]): string {
+  const result = resolve(base, ...segments) // nosemgrep: path-join-resolve-traversal
+  const resolvedBase = resolve(base) // nosemgrep: path-join-resolve-traversal
+  if (!result.startsWith(resolvedBase + '/') && result !== resolvedBase) {
+    throw new Error(
+      `Path traversal detected: ${segments.join('/')} escapes base ${base}`
+    )
+  }
+  return result
+}
 
 const wsServer = new ws.Server({ noServer: true })
 const isTestMode = !!(
@@ -273,7 +284,7 @@ function rewriteTurbopackSources(
   } else {
     for (let i = 0; i < sourceMap.sources.length; i++) {
       sourceMap.sources[i] = pathToFileURL(
-        join(
+        safeJoin(
           projectRoot,
           sourceMap.sources[i].replace(/turbopack:\/\/\/\[project\]/, '')
         )
@@ -601,7 +612,7 @@ export async function createHotReloaderTurbopack(
     }
 
     const serverPaths = writtenEndpoint.serverPaths.map(({ path: p }) =>
-      join(distDir, p)
+      safeJoin(distDir, p)
     )
 
     const { type: entryType } = splitEntryKey(key)
@@ -994,10 +1005,10 @@ export async function createHotReloaderTurbopack(
     }
   }
 
-  await mkdir(join(distDir, 'server'), { recursive: true })
-  await mkdir(join(distDir, 'static', buildId), { recursive: true })
+  await mkdir(safeJoin(distDir, 'server'), { recursive: true })
+  await mkdir(safeJoin(distDir, 'static', buildId), { recursive: true })
   await writeFile(
-    join(distDir, 'package.json'),
+    safeJoin(distDir, 'package.json'),
     JSON.stringify(
       {
         type: 'commonjs',
@@ -1950,7 +1961,7 @@ export async function createHotReloaderTurbopack(
       clear: async () => {
         // Clear Node's require cache of all Turbopack-built modules
         const chunkPaths = [...(serverHmrSubscriptions?.keys() ?? [])].map(
-          (chunkPath) => join(distDir, chunkPath)
+          (chunkPath) => safeJoin(distDir, chunkPath)
         )
         deleteCache(chunkPaths)
 
