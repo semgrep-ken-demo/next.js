@@ -10,7 +10,7 @@ import { FileCacheRouteMatcherProvider } from './file-cache-route-matcher-provid
 import { DevPagesNormalizers } from '../../normalizers/built/pages'
 
 export class DevPagesRouteMatcherProvider extends FileCacheRouteMatcherProvider<PagesRouteMatcher> {
-  private readonly expression: RegExp
+  private readonly extensionSet: Set<string>
   private readonly normalizers: DevPagesNormalizers
 
   constructor(
@@ -21,16 +21,16 @@ export class DevPagesRouteMatcherProvider extends FileCacheRouteMatcherProvider<
   ) {
     super(pagesDir, reader)
 
-    // Match any route file that ends with `/${filename}.${extension}` under the
-    // pages directory.
-    this.expression = new RegExp(`\\.(?:${extensions.join('|')})$`)
+    this.extensionSet = new Set(extensions.map((ext) => `.${ext}`))
 
     this.normalizers = new DevPagesNormalizers(pagesDir, extensions)
   }
 
   private test(filename: string): boolean {
     // If the file does not end in the correct extension it's not a match.
-    if (!this.expression.test(filename)) return false
+    const dotIndex = filename.lastIndexOf('.')
+    if (dotIndex === -1 || !this.extensionSet.has(filename.slice(dotIndex)))
+      return false
 
     // Pages routes must exist in the pages directory without the `/api/`
     // prefix. The pathnames being tested here though are the full filenames,
