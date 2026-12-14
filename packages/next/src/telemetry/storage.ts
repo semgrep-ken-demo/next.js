@@ -42,6 +42,9 @@ function getStorageDirectory(distDir: string): string | undefined {
   const isLikelyEphemeral = ciEnvironment.isCI || isDockerFunction()
 
   if (isLikelyEphemeral) {
+    if (distDir.includes('..')) {
+      return undefined
+    }
     return path.join(distDir, 'cache')
   }
 
