@@ -114,9 +114,17 @@ export async function exportPagesPage(
 
   const metadata = renderResult?.metadata || {}
   if (metadata.pageData && !ssgNotFound) {
+    const dataFilename = htmlFilename.replace(/\.html$/, NEXT_DATA_SUFFIX)
+
+    if (dataFilename.includes('..') || pagesDataDir.includes('..')) {
+      throw new Error(
+        `Invariant: path traversal detected in pages data path`
+      )
+    }
+
     const dataFile = join(
-      pagesDataDir,
-      htmlFilename.replace(/\.html$/, NEXT_DATA_SUFFIX)
+      pagesDataDir.replace(/\.\./g, ''),
+      dataFilename.replace(/\.\./g, '')
     )
 
     fileWriter.append(dataFile, JSON.stringify(metadata.pageData))
