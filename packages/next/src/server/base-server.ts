@@ -1290,7 +1290,10 @@ export default abstract class Server<
 
               if (matcherParams) {
                 utils.normalizeDynamicRouteParams(matcherParams, false)
-                Object.assign(paramsResult.params, matcherParams)
+                for (const key of Object.keys(matcherParams)) {
+                  ;(paramsResult.params as ParsedUrlQuery)[key] =
+                    matcherParams[key]
+                }
                 paramsResult.hasValidParams = true
               }
             }
@@ -1317,7 +1320,9 @@ export default abstract class Server<
                 )
 
                 if (curParamsResult.hasValidParams) {
-                  Object.assign(params, matcherParams)
+                  for (const key of Object.keys(matcherParams)) {
+                    params[key] = matcherParams[key]
+                  }
                   paramsResult = curParamsResult
                 }
               }
@@ -1484,7 +1489,7 @@ export default abstract class Server<
         !getRequestMeta(req, 'incrementalCache')
       ) {
         const incrementalCache = await this.getIncrementalCache({
-          requestHeaders: Object.assign({}, req.headers),
+          requestHeaders: { ...req.headers },
         })
 
         incrementalCache.resetRequestCache()
@@ -1516,7 +1521,9 @@ export default abstract class Server<
           const invokeQuery = getRequestMeta(req, 'invokeQuery')
 
           if (invokeQuery) {
-            Object.assign(parsedUrl.query, invokeQuery)
+            for (const key of Object.keys(invokeQuery)) {
+              parsedUrl.query[key] = invokeQuery[key]
+            }
           }
 
           res.statusCode = invokeStatus
@@ -1558,7 +1565,9 @@ export default abstract class Server<
         const invokeQuery = getRequestMeta(req, 'invokeQuery')
 
         if (invokeQuery) {
-          Object.assign(parsedUrl.query, invokeQuery)
+          for (const key of Object.keys(invokeQuery)) {
+            parsedUrl.query[key] = invokeQuery[key]
+          }
         }
 
         finished = await this.normalizeAndAttachMetadata(req, res, parsedUrl)
@@ -2349,7 +2358,7 @@ export default abstract class Server<
     // use existing incrementalCache instance if available
     const incrementalCache: import('./lib/incremental-cache').IncrementalCache =
       await this.getIncrementalCache({
-        requestHeaders: Object.assign({}, req.headers),
+        requestHeaders: { ...req.headers },
       })
 
     // TODO: investigate, this is not safe across multiple concurrent requests
