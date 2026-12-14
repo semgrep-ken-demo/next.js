@@ -401,11 +401,13 @@ export function getOverlayMiddleware({
       let openEditorResult
       if (isAppRelativePath) {
         const relativeFilePath = searchParams.get('file') || ''
-        const appPath = path.join(
-          'app',
-          isSrcDir ? 'src' : '',
-          relativeFilePath
-        )
+        const appBase = path.join('app', isSrcDir ? 'src' : '')
+        const appPath = path.join(appBase, relativeFilePath)
+        const resolvedBase = path.resolve(projectPath, appBase) + path.sep
+        const resolvedPath = path.resolve(projectPath, appPath)
+        if (!resolvedPath.startsWith(resolvedBase)) {
+          return middlewareResponse.badRequest(res)
+        }
         openEditorResult = await openFileInEditor(appPath, 1, 1, projectPath)
       } else {
         const frame = createStackFrame(searchParams)
