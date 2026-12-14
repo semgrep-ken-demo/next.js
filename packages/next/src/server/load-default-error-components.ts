@@ -18,6 +18,13 @@ export type ReactLoadableManifest = { [moduleId: string]: ManifestItem }
 
 export type ErrorModule = typeof import('./route-modules/pages/builtin/_error')
 
+function sanitizeDistDir(dir: string): string {
+  if (dir.includes('..')) {
+    throw new Error('distDir contains path traversal sequences')
+  }
+  return dir
+}
+
 async function loadDefaultErrorComponentsImpl(
   distDir: string
 ): Promise<LoadComponentsReturnType<ErrorModule>> {
@@ -33,13 +40,16 @@ async function loadDefaultErrorComponentsImpl(
     require('./route-modules/pages/builtin/_error') as typeof import('./route-modules/pages/builtin/_error')
   const Component = ComponentMod.routeModule.userland.default
 
+  const safeDistDir = sanitizeDistDir(distDir)
+  const manifestPath = join(safeDistDir, `fallback-${BUILD_MANIFEST}`)
+
   return {
     App,
     Document,
     Component,
     pageConfig: {},
     buildManifest: (await loadManifestWithRetries(
-      join(distDir, `fallback-${BUILD_MANIFEST}`)
+      manifestPath
     )) as BuildManifest,
     reactLoadableManifest: {},
     ComponentMod,
