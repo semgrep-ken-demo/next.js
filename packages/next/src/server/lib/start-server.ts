@@ -51,6 +51,10 @@ let startServerSpan: Span | undefined
  * Get the process ID (PID) of the process using the specified port
  */
 async function getProcessIdUsingPort(port: number): Promise<string | null> {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    return null
+  }
+  const safePort = String(port)
   const timeoutMs = 250
   const processLookupController = new AbortController()
 
@@ -64,7 +68,7 @@ async function getProcessIdUsingPort(port: number): Promise<string | null> {
       // Use lsof on Unix-like systems (macOS, Linux)
       if (process.platform !== 'win32') {
         exec(
-          `lsof -ti:${port} -sTCP:LISTEN`,
+          `lsof -ti:${safePort} -sTCP:LISTEN`,
           { signal: processLookupController.signal },
           (error, stdout) => {
             if (error) {
@@ -79,7 +83,7 @@ async function getProcessIdUsingPort(port: number): Promise<string | null> {
       } else {
         // Use netstat on Windows
         exec(
-          `netstat -ano | findstr /C:":${port} " | findstr LISTENING`,
+          `netstat -ano | findstr /C:":${safePort} " | findstr LISTENING`,
           { signal: processLookupController.signal },
           (error, stdout) => {
             if (error) {
