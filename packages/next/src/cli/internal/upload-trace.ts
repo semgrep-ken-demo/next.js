@@ -79,19 +79,32 @@ function validateTurbopackTrace(header: Buffer, file: string): void {
   }
 }
 
+function sanitizeDirectoryPath(unsafePath: string): string {
+  const normalized = path.normalize(unsafePath)
+  if (normalized.includes('..')) {
+    console.error('Error: Directory path must not contain path traversal sequences.')
+    process.exit(1)
+  }
+  return path.resolve(normalized.replace(/\.\.[/\\]/g, ''))
+}
+
+function sanitizeFilename(unsafeName: string): string {
+  return path.basename(unsafeName)
+}
+
 export async function uploadTraceToBlob(
   options: UploadTraceOptions
 ): Promise<void> {
-  const dir = options.directory || process.cwd()
-  const profilesDir = path.join(dir, '.next-profiles')
+  const dir = sanitizeDirectoryPath(options.directory || process.cwd())
+  const resolvedProfilesDir = path.join(dir, '.next-profiles')
 
   let entries: string[]
   try {
-    entries = await fs.readdir(profilesDir)
+    entries = await fs.readdir(resolvedProfilesDir)
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       console.error(
-        `Error: Profiles directory not found at ${profilesDir}. Run "next build --experimental-cpu-prof" or "next build --internal-trace" first.`
+        `Error: Profiles directory not found at ${resolvedProfilesDir}. Run "next build --experimental-cpu-prof" or "next build --internal-trace" first.`
       )
       process.exit(1)
     }
@@ -103,13 +116,13 @@ export async function uploadTraceToBlob(
   )
 
   if (uploadableFiles.length === 0) {
-    console.error(`Error: No profile or trace files found in ${profilesDir}.`)
+    console.error(`Error: No profile or trace files found in ${resolvedProfilesDir}.`)
     process.exit(1)
   }
 
   const uploadUrl = getUploadUrl()
 
-  console.log(`Found ${uploadableFiles.length} file(s) in ${profilesDir}.`)
+  console.log(`Found ${uploadableFiles.length} file(s) in ${resolvedProfilesDir}.`)
   console.log(`Uploading to the Next.js team...`)
 
   const { put } =
@@ -120,7 +133,8 @@ export async function uploadTraceToBlob(
   let uploadedCount = 0
 
   for (const file of uploadableFiles) {
-    const filePath = path.join(profilesDir, file)
+    const safeFile = sanitizeFilename(file)
+    const filePath = path.join(resolvedProfilesDir, safeFile)
 
     const stat = await fs.stat(filePath)
     if (stat.size === 0) {
