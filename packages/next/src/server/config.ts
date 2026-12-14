@@ -121,6 +121,14 @@ export function warnOptionHasBeenDeprecated(
     let found = true
     const nestedPropertyKeys = nestedPropertyKey.split('.')
     for (const key of nestedPropertyKeys) {
+      if (
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
+        found = false
+        break
+      }
       if ((current as any)[key] !== undefined) {
         current = (current as any)[key]
       } else {
@@ -247,10 +255,25 @@ export function warnOptionHasBeenMovedOutOfExperimental(
     const newKeys = newKey.split('.')
     while (newKeys.length > 1) {
       const key = newKeys.shift()!
+      if (
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
+        return config
+      }
       ;(current as any)[key] = (current as any)[key] || {}
       current = (current as any)[key]
     }
-    ;(current as any)[newKeys.shift()!] = (config.experimental as any)[
+    const finalKey = newKeys.shift()!
+    if (
+      finalKey === '__proto__' ||
+      finalKey === 'constructor' ||
+      finalKey === 'prototype'
+    ) {
+      return config
+    }
+    ;(current as any)[finalKey] = (config.experimental as any)[
       oldExperimentalKey
     ]
   }
@@ -271,6 +294,13 @@ function warnCustomizedOption(
 
   while (segs.length >= 1) {
     const seg = segs.shift()!
+    if (
+      seg === '__proto__' ||
+      seg === 'constructor' ||
+      seg === 'prototype'
+    ) {
+      return
+    }
     if (!(seg in current)) {
       return
     }
