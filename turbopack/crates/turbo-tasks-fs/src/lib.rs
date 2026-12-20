@@ -2224,6 +2224,14 @@ pub struct File {
 impl File {
     /// Reads a [File] from the given path
     fn from_path(p: &Path) -> io::Result<Self> {
+        if p.components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "path contains parent directory traversal",
+            ));
+        }
         let mut file = std::fs::File::open(p)?;
         let metadata = file.metadata()?;
 
