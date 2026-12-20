@@ -61,9 +61,9 @@ export function evaluateBundle(result: ImportModuleResult): any {
   function inMemoryRequire(fromPath: string, request: string): any {
     let resolved: string
     if (request.startsWith('/')) {
-      resolved = request
+      resolved = path.normalize(request)
     } else if (request.startsWith('./') || request.startsWith('../')) {
-      resolved = path.resolve(path.dirname(fromPath), request)
+      resolved = path.normalize(path.join(path.dirname(fromPath), request))
     } else {
       // Intercept 'fs' to return the patched version when binary
       // assets are present (needed for WASM loading)
@@ -72,6 +72,12 @@ export function evaluateBundle(result: ImportModuleResult): any {
       }
       // External package — use the real Node.js require
       return nodeRequire(request)
+    }
+
+    if (!resolved.startsWith('/')) {
+      throw new Error(
+        `importModule: resolved path escapes virtual root: ${resolved} (required from ${fromPath})`
+      )
     }
 
     const cached = moduleCache.get(resolved)
