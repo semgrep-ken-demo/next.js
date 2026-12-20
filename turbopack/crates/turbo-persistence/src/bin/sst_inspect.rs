@@ -425,6 +425,16 @@ fn analyze_sst_file(db_path: &Path, info: &SstInfo) -> Result<SstStats> {
     let filename = format!("{:08}.sst", info.sequence_number);
     let path = db_path.join(&filename);
 
+    let path = path
+        .canonicalize()
+        .with_context(|| format!("Failed to resolve path for {}", filename))?;
+    if !path.starts_with(db_path) {
+        bail!(
+            "Path traversal detected: {} escapes database directory {}",
+            path.display(),
+            db_path.display()
+        );
+    }
     let file = File::open(&path).with_context(|| format!("Failed to open {}", filename))?;
     let file_size = file.metadata()?.len();
     let mmap = unsafe { Mmap::map(&file)? };
@@ -845,6 +855,9 @@ fn main() -> Result<()> {
     if !db_path.is_dir() {
         bail!("Not a directory: {}", db_path.display());
     }
+    let db_path = db_path
+        .canonicalize()
+        .with_context(|| format!("Failed to resolve path: {}", db_path.display()))?;
 
     // Collect SST info grouped by family
     let family_sst_info = collect_sst_info(&db_path)?;
