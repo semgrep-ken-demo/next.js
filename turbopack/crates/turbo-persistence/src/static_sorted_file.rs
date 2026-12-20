@@ -217,8 +217,17 @@ impl StaticSortedFile {
     /// Opens an SST file at the given path. This memory maps the file, but does not read it yet.
     /// It's lazy read on demand.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
+        let canonical_db = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to canonicalize DB path {}", db_path.display()))?;
         let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let path = canonical_db.join(&filename);
+        ensure!(
+            path.starts_with(&canonical_db),
+            "Path traversal detected: {} is not within {}",
+            path.display(),
+            canonical_db.display()
+        );
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
@@ -779,8 +788,17 @@ impl StaticSortedFileIter {
     /// read-ahead and wraps the mmap in `Rc<Mmap>` directly (no `Arc`),
     /// eliminating all atomic refcounting during iteration.
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
+        let canonical_db = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to canonicalize DB path {}", db_path.display()))?;
         let filename = format!("{:08}.sst", meta.sequence_number);
-        let path = db_path.join(&filename);
+        let path = canonical_db.join(&filename);
+        ensure!(
+            path.starts_with(&canonical_db),
+            "Path traversal detected: {} is not within {}",
+            path.display(),
+            canonical_db.display()
+        );
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
