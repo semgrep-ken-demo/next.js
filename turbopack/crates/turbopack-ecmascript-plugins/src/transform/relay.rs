@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Component, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -9,6 +12,25 @@ use swc_relay::RelayLanguageConfig;
 use turbo_tasks::{NonLocalValue, OperationValue, trace::TraceRawVcs};
 use turbo_tasks_fs::FileSystemPath;
 use turbopack_ecmascript::{CustomTransformer, TransformContext};
+
+fn sanitize_relative_path(raw: &str) -> Result<PathBuf> {
+    let path = PathBuf::from(raw);
+    let mut sanitized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(seg) => sanitized.push(seg),
+            Component::ParentDir => sanitized.push(".."),
+            Component::CurDir => sanitized.push("."),
+            _ => {
+                anyhow::bail!(
+                    "Unexpected path component in relay artifact path: {:?}",
+                    component
+                );
+            }
+        }
+    }
+    Ok(sanitized)
+}
 
 #[derive(
     Clone, Debug, PartialEq, Deserialize, TraceRawVcs, NonLocalValue, OperationValue, Encode, Decode,
@@ -64,12 +86,12 @@ impl CustomTransformer for RelayTransformer {
     async fn transform(&self, program: &mut Program, ctx: &TransformContext<'_>) -> Result<()> {
         // If user supplied artifact_directory, it should be resolvable already.
         // Otherwise, supply default relative path (./__generated__)
-        let path_to_proj = PathBuf::from(
-            ctx.file_path
-                .parent()
-                .get_relative_path_to(&self.project_path)
-                .context("Expected relative path to relay artifact")?,
-        );
+        let raw_relative = ctx
+            .file_path
+            .parent()
+            .get_relative_path_to(&self.project_path)
+            .context("Expected relative path to relay artifact")?;
+        let path_to_proj = sanitize_relative_path(&raw_relative)?;
 
         program.mutate(swc_relay::relay(
             self.config.clone(),
