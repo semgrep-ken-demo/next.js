@@ -71,6 +71,19 @@ const {
 
 const contextDir = process.cwd()
 
+const ensureWithinContext = (...segments: string[]): string => {
+  const resolved = pathResolve(...segments)
+  if (
+    resolved !== contextDir &&
+    !resolved.startsWith(contextDir + path.sep)
+  ) {
+    throw new Error(
+      'Path traversal detected: resolved path escapes the project directory'
+    )
+  }
+  return resolved
+}
+
 const LogType = Object.freeze({
   error: 'error',
   warn: 'warn',
@@ -165,7 +178,7 @@ const transform = (
   sourceMap: boolean
 ) => {
   return new Promise((resolve, reject) => {
-    const resource = pathResolve(contextDir, name)
+    const resource = ensureWithinContext(contextDir, name)
     const resourceDir = dirname(resource)
 
     const loadersWithOptions = loaders.map((loader) =>
@@ -202,7 +215,7 @@ const transform = (
               ipc
                 .sendRequest({
                   type: 'trackFileRead',
-                  file: relative(contextDir, pathResolve(p)),
+                  file: relative(contextDir, ensureWithinContext(p)),
                 })
                 .then(
                   () => {
