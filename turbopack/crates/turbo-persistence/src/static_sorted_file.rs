@@ -219,12 +219,24 @@ impl StaticSortedFile {
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
         let path = db_path.join(&filename);
-        let file = File::open(&path)
-            .with_context(|| format!("Failed to open SST file {}", path.display()))?;
+        let canonical_db = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve database path {}", db_path.display()))?;
+        let canonical_path = path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve SST file path {}", path.display()))?;
+        ensure!(
+            canonical_path.starts_with(&canonical_db),
+            "SST file path {} is outside database directory {}",
+            canonical_path.display(),
+            canonical_db.display()
+        );
+        let file = File::open(&canonical_path)
+            .with_context(|| format!("Failed to open SST file {}", canonical_path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
             format!(
                 "Failed to mmap SST file {} ({} bytes)",
-                path.display(),
+                canonical_path.display(),
                 file.metadata().map(|m| m.len()).unwrap_or(0)
             )
         })?;
@@ -781,12 +793,24 @@ impl StaticSortedFileIter {
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
         let path = db_path.join(&filename);
-        let file = File::open(&path)
-            .with_context(|| format!("Failed to open SST file {}", path.display()))?;
+        let canonical_db = db_path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve database path {}", db_path.display()))?;
+        let canonical_path = path
+            .canonicalize()
+            .with_context(|| format!("Failed to resolve SST file path {}", path.display()))?;
+        ensure!(
+            canonical_path.starts_with(&canonical_db),
+            "SST file path {} is outside database directory {}",
+            canonical_path.display(),
+            canonical_db.display()
+        );
+        let file = File::open(&canonical_path)
+            .with_context(|| format!("Failed to open SST file {}", canonical_path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
             format!(
                 "Failed to mmap SST file {} ({} bytes)",
-                path.display(),
+                canonical_path.display(),
                 file.metadata().map(|m| m.len()).unwrap_or(0)
             )
         })?;
