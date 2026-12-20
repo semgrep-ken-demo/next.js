@@ -142,9 +142,12 @@ impl CustomTransformer for EmotionTransformer {
                 program.hash(&mut hasher);
                 hasher.finish()
             };
+            let safe_file_name = Path::new(ctx.file_name_str)
+                .file_name()
+                .unwrap_or_default();
             program.mutate(swc_emotion::emotion(
                 &self.config,
-                Path::new(ctx.file_name_str),
+                Path::new(safe_file_name),
                 hash as u32,
                 ctx.source_map.clone(),
                 ctx.comments.clone(),
