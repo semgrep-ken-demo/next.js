@@ -247,21 +247,35 @@ pub mod tests {
         target: Q,
         path: P,
     ) -> std::io::Result<()> {
-        assert!(target.as_ref().is_absolute());
-        let _ = std::fs::remove_dir(&path);
-        let _ = std::fs::remove_file(&path);
+        let target = target.as_ref();
+        let path = path.as_ref();
+        assert!(target.is_absolute());
+        let _ = std::fs::remove_dir(path);
+        let _ = std::fs::remove_file(path);
+
+        // Canonicalize parent directories to prevent path traversal via ".." components.
+        let sanitized_target = target
+            .parent()
+            .expect("target has parent")
+            .canonicalize()?
+            .join(target.file_name().expect("target has filename"));
+        let sanitized_path = path
+            .parent()
+            .expect("path has parent")
+            .canonicalize()?
+            .join(path.file_name().expect("path has filename"));
 
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(target, path)
+            std::os::unix::fs::symlink(sanitized_target, sanitized_path)
         }
         #[cfg(windows)]
         {
-            let metadata = std::fs::metadata(&target).ok();
+            let metadata = std::fs::metadata(&sanitized_target).ok();
             if metadata.is_none_or(|m| m.is_file()) {
-                std::os::windows::fs::symlink_file(target, path)
+                std::os::windows::fs::symlink_file(sanitized_target, sanitized_path)
             } else {
-                std::os::windows::fs::junction_point(target, path)
+                std::os::windows::fs::junction_point(sanitized_target, sanitized_path)
             }
         }
     }
