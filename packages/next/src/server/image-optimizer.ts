@@ -6,7 +6,7 @@ import contentDisposition from 'next/dist/compiled/content-disposition'
 import imageSizeOf from 'next/dist/compiled/image-size'
 import { detector } from 'next/dist/compiled/image-detector/detector.js'
 import isAnimated from 'next/dist/compiled/is-animated'
-import { join } from 'path'
+import { join, resolve } from 'path'
 
 import { getImageBlurSvg } from '../shared/lib/image-blur-svg'
 import type { ImageConfigComplete } from '../shared/lib/image-config'
@@ -58,6 +58,19 @@ const ANIMATABLE_TYPES = [WEBP, PNG, GIF]
 const BYPASS_TYPES = [SVG, ICO, ICNS, BMP, JXL, HEIC]
 const BLUR_IMG_SIZE = 8 // should match `next-image-loader`
 const BLUR_QUALITY = 70 // should match `next-image-loader`
+
+function safeCacheJoin(base: string, ...segments: string[]): string {
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const resolved = resolve(base, ...segments)
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const normalizedBase = resolve(base)
+  if (!resolved.startsWith(normalizedBase + '/') && resolved !== normalizedBase) {
+    throw new Error(
+      `Invariant: cache path "${resolved}" escapes base directory "${normalizedBase}"`
+    )
+  }
+  return resolved
+}
 
 let _sharp: typeof import('sharp')
 
@@ -177,10 +190,11 @@ async function writeToCacheDir(
   etag: string,
   upstreamEtag: string
 ) {
-  const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
-  const filename = join(
+  const dir = safeCacheJoin(/* turbopackIgnore: true */ cacheDir, cacheKey)
+  const filename = safeCacheJoin(
     /* turbopackIgnore: true */
-    dir,
+    cacheDir,
+    cacheKey,
     `${maxAge}.${expireAt}.${etag}.${upstreamEtag}.${extension}`
   )
 
@@ -191,7 +205,7 @@ async function writeToCacheDir(
 }
 
 async function readFromCacheDir(cacheDir: string, cacheKey: string) {
-  const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
+  const dir = safeCacheJoin(/* turbopackIgnore: true */ cacheDir, cacheKey)
   const files = await promises.readdir(dir)
   const file = files[0]
   if (!file) {
@@ -203,7 +217,7 @@ async function readFromCacheDir(cacheDir: string, cacheKey: string) {
     '.',
     5
   )
-  const filePath = join(/* turbopackIgnore: true */ dir, file)
+  const filePath = safeCacheJoin(/* turbopackIgnore: true */ cacheDir, cacheKey, file)
   const buffer = await promises.readFile(/* turbopackIgnore: true */ filePath)
   const expireAt = Number(expireAtSt)
   const maxAge = Number(maxAgeSt)
@@ -212,7 +226,7 @@ async function readFromCacheDir(cacheDir: string, cacheKey: string) {
 
 async function deleteFromCacheDir(cacheDir: string, cacheKey: string) {
   return promises
-    .rm(join(/* turbopackIgnore: true */ cacheDir, cacheKey), {
+    .rm(safeCacheJoin(/* turbopackIgnore: true */ cacheDir, cacheKey), {
       recursive: true,
       force: true,
     })
