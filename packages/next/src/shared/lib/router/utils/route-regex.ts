@@ -166,6 +166,7 @@ export function getRouteRegex(
   }
 
   return {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- route is an internal normalized route from the filesystem router, not user input; literal segments are escaped via escapeStringRegexp
     re: new RegExp(`^${re}$`),
     groups: groups,
   }
