@@ -26,9 +26,18 @@ export function resolveCacheHandlerPathToFilesystem(filePath: string): string {
 export const formatDynamicImportPath = (dir: string, filePath: string) => {
   const resolvedFilePath = resolveCacheHandlerPathToFilesystem(filePath)
 
-  const absoluteFilePath = path.isAbsolute(resolvedFilePath)
-    ? resolvedFilePath
-    : path.join(dir, resolvedFilePath)
+  let absoluteFilePath: string
+  if (path.isAbsolute(resolvedFilePath)) {
+    absoluteFilePath = resolvedFilePath
+  } else {
+    const normalizedPath = path.normalize(resolvedFilePath)
+    if (normalizedPath.startsWith('..') || path.isAbsolute(normalizedPath)) {
+      throw new Error(
+        'Cache handler path must not traverse outside the base directory'
+      )
+    }
+    absoluteFilePath = path.join(dir, normalizedPath)
+  }
   const formattedFilePath = pathToFileURL(absoluteFilePath).toString()
 
   return formattedFilePath
