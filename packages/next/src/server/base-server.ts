@@ -1484,7 +1484,7 @@ export default abstract class Server<
         !getRequestMeta(req, 'incrementalCache')
       ) {
         const incrementalCache = await this.getIncrementalCache({
-          requestHeaders: Object.assign({}, req.headers),
+          requestHeaders: { ...req.headers },
         })
 
         incrementalCache.resetRequestCache()
