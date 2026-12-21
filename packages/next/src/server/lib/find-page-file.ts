@@ -1,7 +1,7 @@
 import { fileExists } from '../../lib/file-exists'
 import { getPagePaths } from '../../shared/lib/page-path/get-page-paths'
 import { nonNullable } from '../../lib/non-nullable'
-import { join, sep, normalize } from 'path'
+import { sep, normalize } from 'path'
 import { promises as fsPromises } from 'fs'
 import { warn } from '../../build/output/log'
 import { cyan } from '../../lib/picocolors'
@@ -9,10 +9,31 @@ import { isMetadataRouteFile } from '../../lib/metadata/is-metadata-route'
 import { escapeStringRegexp } from '../../shared/lib/escape-regexp'
 import type { PageExtensions } from '../../build/page-extensions-type'
 
+function sanitizePathSegment(segment: string): string {
+  const normalized = normalize(segment)
+  const parts = normalized.split(sep)
+  for (const part of parts) {
+    if (part === '..' || part === '.') {
+      throw new Error(
+        `Path traversal detected: segment "${segment}" contains disallowed path component`
+      )
+    }
+  }
+  return normalized
+}
+
+function safeJoin(base: string, ...segments: string[]): string {
+  if (segments.length === 0) {
+    return base
+  }
+  const sanitized = segments.map(sanitizePathSegment)
+  return base + sep + sanitized.join(sep)
+}
+
 async function isTrueCasePagePath(pagePath: string, pagesDir: string) {
   const pageSegments = normalize(pagePath).split(sep).filter(Boolean)
   const segmentExistsPromises = pageSegments.map(async (segment, i) => {
-    const segmentParentDir = join(pagesDir, ...pageSegments.slice(0, i))
+    const segmentParentDir = safeJoin(pagesDir, ...pageSegments.slice(0, i))
     const parentDirEntries = await fsPromises.readdir(segmentParentDir)
     return parentDirEntries.includes(segment)
   })
@@ -39,7 +60,7 @@ export async function findPageFile(
   const [existingPath, ...others] = (
     await Promise.all(
       pagePaths.map(async (path) => {
-        const filePath = join(pagesDir, path)
+        const filePath = safeJoin(pagesDir, path)
         try {
           return (await fileExists(filePath)) ? path : null
         } catch (err: any) {
@@ -60,8 +81,8 @@ export async function findPageFile(
 
   if (others.length > 0) {
     warn(
-      `Duplicate page detected. ${cyan(join('pages', existingPath))} and ${cyan(
-        join('pages', others[0])
+      `Duplicate page detected. ${cyan(safeJoin('pages', existingPath))} and ${cyan(
+        safeJoin('pages', others[0])
       )} both resolve to ${cyan(normalizedPagePath)}.`
     )
   }
