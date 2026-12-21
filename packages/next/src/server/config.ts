@@ -341,6 +341,16 @@ function assignDefaultsAndValidate(
             `Invalid distDir provided, distDir can not be an empty string. Please remove this config or set it to undefined`
           )
         }
+        if (isAbsolute(userDistDir)) {
+          throw new Error(
+            `Invalid distDir provided, distDir must be a relative path. Got "${userDistDir}"`
+          )
+        }
+        if (userDistDir.includes('\0')) {
+          throw new Error(
+            `Invalid distDir provided, distDir must not contain null bytes`
+          )
+        }
       }
 
       if (key === 'pageExtensions') {

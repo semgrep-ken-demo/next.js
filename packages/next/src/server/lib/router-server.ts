@@ -65,6 +65,8 @@ const debug = setupDebug('next:router-server:main')
 const isNextFont = (pathname: string | null) =>
   pathname && /\/media\/[^/]+\.(woff|woff2|eot|ttf|otf)$/.test(pathname)
 
+
+
 export type RenderServer = Pick<
   typeof import('./render-server'),
   | 'initialize'
@@ -142,6 +144,11 @@ export async function initialize(opts: {
     const { Telemetry } =
       require('../../telemetry/storage') as typeof import('../../telemetry/storage')
 
+    if (config.distDir.indexOf('\0') !== -1) {
+      throw new Error(
+        'Invalid distDir value, the value must not contain null bytes'
+      )
+    }
     const telemetry = new Telemetry({
       distDir: path.join(opts.dir, config.distDir),
     })
