@@ -6,7 +6,7 @@
  */
 import type { McpServer } from 'next/dist/compiled/@modelcontextprotocol/sdk/server/mcp'
 import { stat } from 'fs/promises'
-import { join } from 'path'
+import { resolve } from 'path'
 import { mcpTelemetryTracker } from '../mcp-telemetry-tracker'
 
 export function registerGetLogsTool(server: McpServer, distDir: string) {
@@ -21,7 +21,20 @@ export function registerGetLogsTool(server: McpServer, distDir: string) {
       mcpTelemetryTracker.recordToolCall('mcp/get_logs')
 
       try {
-        const logFilePath = join(distDir, 'logs', 'next-development.log')
+        if (distDir.indexOf('..') !== -1) {
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify({
+                  error: 'Invalid distDir: path traversal detected.',
+                }),
+              },
+            ],
+          }
+        }
+        const sanitizedDistDir = distDir.replace(/\.\./g, '')
+        const logFilePath = resolve(sanitizedDistDir, 'logs', 'next-development.log')
 
         // Check if the log file exists
         try {
