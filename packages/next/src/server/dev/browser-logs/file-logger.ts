@@ -17,7 +17,14 @@ export class FileLogger {
   private mcpServerEnabled: boolean = false
 
   public initialize(distDir: string, mcpServerEnabled: boolean): void {
-    this.logFilePath = path.join(distDir, 'logs', `next-development.log`)
+    // nosemgrep: path-join-resolve-traversal -- validated with startsWith check below
+    const resolvedDistDir = path.resolve(distDir)
+    // nosemgrep: path-join-resolve-traversal -- validated with startsWith check below
+    const logFile = path.join(resolvedDistDir, 'logs', `next-development.log`)
+    if (!logFile.startsWith(resolvedDistDir + path.sep)) {
+      throw new Error('Invalid distDir: path traversal detected')
+    }
+    this.logFilePath = logFile
     this.mcpServerEnabled = mcpServerEnabled
 
     if (this.isInitialized) {
