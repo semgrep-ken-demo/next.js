@@ -189,7 +189,12 @@ async function startWatcher(
   const { nextConfig, appDir, pagesDir, dir, resetFetch } = opts
   const { useFileSystemPublicRoutes } = nextConfig
 
-  const distDir = path.join(opts.dir, opts.nextConfig.distDir)
+  const distDir = path.resolve(opts.dir, opts.nextConfig.distDir)
+  if (!distDir.startsWith(opts.dir + path.sep) && distDir !== opts.dir) {
+    throw new Error(
+      `Invalid distDir "${opts.nextConfig.distDir}": resolved path must be within the project directory "${opts.dir}".`
+    )
+  }
 
   setGlobal('distDir', distDir)
   setGlobal('phase', PHASE_DEVELOPMENT_SERVER)
