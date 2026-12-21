@@ -44,5 +44,10 @@ export function getDevTypesPath(
   }
 
   // In build mode, dev types are at "{baseDir}/{distDir}/dev/types" and should be filtered
-  return path.join(baseDir, distDir, 'dev', 'types')
+  const resolvedBase = path.resolve(baseDir)
+  const devTypesPath = path.join(resolvedBase, distDir, 'dev', 'types')
+  if (!devTypesPath.startsWith(resolvedBase + path.sep)) {
+    throw new Error('Invalid distDir: path traversal detected')
+  }
+  return devTypesPath
 }
