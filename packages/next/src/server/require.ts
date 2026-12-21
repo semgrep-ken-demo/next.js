@@ -13,6 +13,19 @@ import { LRUCache } from '../server/lib/lru-cache'
 import { loadManifest } from './load-manifest.external'
 import { promises } from 'fs'
 
+function safePathJoin(base: string, ...segments: string[]): string {
+  const resolvedBase = path.resolve(base)
+  const joined = path.join(base, ...segments)
+  const resolvedJoined = path.resolve(joined)
+  if (
+    resolvedJoined !== resolvedBase &&
+    !resolvedJoined.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new PageNotFoundError(segments.join('/'))
+  }
+  return joined
+}
+
 const isDev = process.env.NODE_ENV === 'development'
 const pagePathCache = !isDev ? new LRUCache<string | null>(1000) : null
 
@@ -29,7 +42,7 @@ export function getMaybePagePath(
   // If we have a cached path, we can return it directly.
   if (pagePath) return pagePath
 
-  const serverBuildPath = path.join(
+  const serverBuildPath = safePathJoin(
     /* turbopackIgnore: true */ distDir,
     SERVER_DIRECTORY
   )
@@ -37,7 +50,7 @@ export function getMaybePagePath(
 
   if (isAppPath) {
     appPathsManifest = loadManifest(
-      path.join(
+      safePathJoin(
         /* turbopackIgnore: true */ serverBuildPath,
         APP_PATHS_MANIFEST
       ),
@@ -45,7 +58,7 @@ export function getMaybePagePath(
     ) as PagesManifest
   }
   const pagesManifest = loadManifest(
-    path.join(/* turbopackIgnore: true */ serverBuildPath, PAGES_MANIFEST),
+    safePathJoin(/* turbopackIgnore: true */ serverBuildPath, PAGES_MANIFEST),
     !isDev
   ) as PagesManifest
 
@@ -91,7 +104,7 @@ export function getMaybePagePath(
     return pagePath
   }
 
-  pagePath = path.join(/* turbopackIgnore: true */ serverBuildPath, pagePath)
+  pagePath = safePathJoin(/* turbopackIgnore: true */ serverBuildPath, pagePath)
 
   pagePathCache?.set(cacheKey, pagePath)
   return pagePath
