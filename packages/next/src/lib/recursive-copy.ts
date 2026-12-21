@@ -23,6 +23,13 @@ export async function recursiveCopy(
   const from = path.resolve(cwdPath, source)
   const to = path.resolve(cwdPath, dest)
 
+  if (!from.startsWith(cwdPath + path.sep) && from !== cwdPath) {
+    throw new Error('Source path must not traverse outside of the working directory')
+  }
+  if (!to.startsWith(cwdPath + path.sep) && to !== cwdPath) {
+    throw new Error('Destination path must not traverse outside of the working directory')
+  }
+
   const sema = new Sema(concurrency)
 
   // deep copy the file/directory
@@ -58,7 +65,13 @@ export async function recursiveCopy(
       sema.release()
       const files = await promises.readdir(item, { withFileTypes: true })
       await Promise.all(
-        files.map((file) => _copy(path.join(item, file.name), file))
+        files.map((file) => {
+          const childPath = path.join(item, file.name)
+          if (!childPath.startsWith(from + path.sep) && childPath !== from) {
+            throw new Error('File path must not traverse outside of the source directory')
+          }
+          return _copy(childPath, file)
+        })
       )
     } else if (
       isFile &&
