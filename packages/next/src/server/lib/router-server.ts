@@ -267,7 +267,7 @@ export async function initialize(opts: {
         nextConfig: config,
         pathLocale: pathnameInfo.locale,
         urlParsed: {
-          ...parsedUrl,
+          hostname: parsedUrl.hostname,
           pathname: pathnameInfo.locale
             ? `/${pathnameInfo.locale}${urlNoQuery}`
             : urlNoQuery,
