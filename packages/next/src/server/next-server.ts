@@ -485,6 +485,8 @@ export default class NextNodeServer extends BaseServer<
     return (
       routesManifest?.rewrites.beforeFiles
         .filter(isInterceptionRouteRewrite)
+        // regex is generated at build time by pathToRegexp, not user input
+        // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
         .map((rewrite) => new RegExp(rewrite.regex)) ?? []
     )
   }
