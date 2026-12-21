@@ -1,5 +1,5 @@
 import type { StorybookConfig } from '@storybook/react-webpack5'
-import { join, dirname, resolve } from 'path'
+import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 
 /**
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url'
  * It is needed in projects that use Yarn PnP or are set up within a monorepo.
  */
 function getAbsolutePath(value: string): any {
-  return dirname(require.resolve(join(value, 'package.json')))
+  return dirname(require.resolve(`${value}/package.json`))
 }
 import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
