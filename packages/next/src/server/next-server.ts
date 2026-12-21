@@ -32,7 +32,7 @@ import type { ErrorModule } from './load-default-error-components'
 import type { PagesModule } from './route-modules/pages/module.compiled'
 
 import fs from 'fs'
-import { join, relative } from 'path'
+import { join, relative, resolve } from 'path'
 import { getRouteMatcher } from '../shared/lib/router/utils/route-matcher'
 import { addRequestMeta, getRequestMeta, setRequestMeta } from './request-meta'
 import {
@@ -170,6 +170,15 @@ function getMiddlewareMatcher(
   const matcher = getMiddlewareRouteMatcher(info.matchers)
   MiddlewareMatcherCache.set(info, matcher)
   return matcher
+}
+
+function safeJoin(base: string, untrustedPath: string): string {
+  const resolved = resolve(base, untrustedPath) // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  const normalizedBase = resolve(base) // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
+  if (!resolved.startsWith(normalizedBase + '/') && resolved !== normalizedBase) {
+    throw new Error(`Path traversal detected: ${untrustedPath}`)
+  }
+  return resolved
 }
 
 export default class NextNodeServer extends BaseServer<
@@ -1522,11 +1531,11 @@ export default class NextNodeServer extends BaseServer<
     return {
       name: pageInfo.name,
       paths: pageInfo.files.map((file) =>
-        join(/* turbopackIgnore: true */ this.distDir, file)
+        safeJoin(/* turbopackIgnore: true */ this.distDir, file)
       ),
       wasm: (pageInfo.wasm ?? []).map((binding) => ({
         ...binding,
-        filePath: join(
+        filePath: safeJoin(
           /* turbopackIgnore: true */ this.distDir,
           binding.filePath
         ),
@@ -1536,7 +1545,7 @@ export default class NextNodeServer extends BaseServer<
         pageInfo.assets.map((binding) => {
           return {
             ...binding,
-            filePath: join(
+            filePath: safeJoin(
               /* turbopackIgnore: true */ this.distDir,
               binding.filePath
             ),
