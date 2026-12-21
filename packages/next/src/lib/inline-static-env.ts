@@ -9,6 +9,16 @@ import { getNextConfigEnv, getStaticEnv } from './static-env'
 
 const glob = promisify(globOriginal)
 
+function safeJoin(base: string, unsafePath: string): string {
+  const resolved = path.resolve(base, unsafePath)
+  if (!resolved.startsWith(base + path.sep) && resolved !== base) {
+    throw new Error(
+      `Invariant: path traversal detected: ${unsafePath} escapes ${base}`
+    )
+  }
+  return resolved
+}
+
 export async function inlineStaticEnv({
   distDir,
   config,
@@ -42,7 +52,7 @@ export async function inlineStaticEnv({
   )
   const changedClientFiles: Array<{ file: string; content: string }> = []
   const filesToCheck = new Set<string>(
-    manifestChunks.map((f) => path.join(distDir, f))
+    manifestChunks.map((f) => safeJoin(distDir, f))
   )
 
   for (const [parentDir, files] of [
@@ -52,7 +62,7 @@ export async function inlineStaticEnv({
     await Promise.all(
       files.map(async (file) => {
         await inlineSema.acquire()
-        const filepath = path.join(parentDir, file)
+        const filepath = safeJoin(parentDir, file)
         const content = await fs.promises.readFile(filepath, 'utf8')
         const newContent = content.replace(builtRegEx, (match) => {
           let normalizedMatch = `process.env.${match.split('.').pop()}`
@@ -96,7 +106,7 @@ export async function inlineStaticEnv({
 
     hashChanges.push({ originalHash, newHash })
 
-    const filepath = path.join(clientDir, file)
+    const filepath = safeJoin(clientDir, file)
     const newFilepath = filepath.replace(originalHash, newHash)
 
     filesToCheck.delete(filepath)
