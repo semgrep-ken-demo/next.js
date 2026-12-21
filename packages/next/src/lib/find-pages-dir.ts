@@ -2,11 +2,15 @@ import fs from 'fs'
 import path from 'path'
 
 export function findDir(dir: string, name: 'pages' | 'app'): string | null {
+  const resolvedBase = path.resolve(dir)
+
   // prioritize ./${name} over ./src/${name}
-  let curDir = path.join(dir, name)
+  let curDir = path.resolve(resolvedBase, name)
+  if (!curDir.startsWith(resolvedBase + path.sep)) return null
   if (fs.existsSync(curDir)) return curDir
 
-  curDir = path.join(dir, 'src', name)
+  curDir = path.resolve(resolvedBase, 'src', name)
+  if (!curDir.startsWith(resolvedBase + path.sep)) return null
   if (fs.existsSync(curDir)) return curDir
 
   return null
