@@ -69,6 +69,13 @@ import { decodePathParams } from '../lib/router-utils/decode-path-params'
 import { removeTrailingSlash } from '../../shared/lib/router/utils/remove-trailing-slash'
 import { isInterceptionRouteRewrite } from '../../lib/is-interception-route-rewrite'
 
+function safeCompileRegExp(pattern: string): RegExp {
+  if (typeof pattern !== 'string') {
+    throw new Error('RegExp pattern must be a string')
+  }
+  return new RegExp(pattern)
+}
+
 /**
  * RouteModuleOptions is the options that are passed to the route module, other
  * route modules should extend this class to add specific options for their
@@ -272,7 +279,7 @@ export abstract class RouteModule<
         prefetchHintsManifest: undefined,
         interceptionRoutePatterns: (
           maybeJSONParse(self.__INTERCEPTION_ROUTE_REWRITE_MANIFEST) ?? []
-        ).map((rewrite: any) => new RegExp(rewrite.regex)),
+        ).map((rewrite: any) => safeCompileRegExp(rewrite.regex)),
       }
     } else {
       if (!projectDir) {
@@ -423,7 +430,7 @@ export abstract class RouteModule<
         prefetchHintsManifest,
         interceptionRoutePatterns: routesManifest.rewrites.beforeFiles
           .filter(isInterceptionRouteRewrite)
-          .map((rewrite) => new RegExp(rewrite.regex)),
+          .map((rewrite) => safeCompileRegExp(rewrite.regex)),
       }
     }
 
