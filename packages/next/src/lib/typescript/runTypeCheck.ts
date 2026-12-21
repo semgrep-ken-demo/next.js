@@ -135,13 +135,19 @@ export async function runTypeCheck(
       )
     }
     incremental = true
+    const tsBuildInfoFile = path.resolve(baseDir, cacheDir, '.tsbuildinfo')
+    if (!tsBuildInfoFile.startsWith(path.resolve(baseDir) + path.sep)) {
+      throw new Error(
+        `Invalid cacheDir: resolved tsBuildInfoFile path escapes the project root`
+      )
+    }
     program = typescript.createIncrementalProgram({
       rootNames: fileNames,
       options: {
         ...options,
         composite: false,
         incremental: true,
-        tsBuildInfoFile: path.join(cacheDir, '.tsbuildinfo'),
+        tsBuildInfoFile,
       },
     })
   } else {
