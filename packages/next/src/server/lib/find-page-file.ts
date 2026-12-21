@@ -88,14 +88,17 @@ export function createValidFileMatcher(
   // Pattern factory for "leaf" files that can appear at start of path or after separator
   // e.g., 'page.tsx', '/path/page.tsx', '\\path\\route.js'
   const createLeafPattern = (fileNames: string[]): RegExp => {
+    const escapedNames = fileNames.map((name) => escapeStringRegexp(name))
     const names =
-      fileNames.length === 1 ? fileNames[0] : `(${fileNames.join('|')})`
+      escapedNames.length === 1
+        ? escapedNames[0]
+        : `(${escapedNames.join('|')})`
     return new RegExp(`(^${names}|[\\\\/]${names})\\.${extPattern}$`)
   }
 
   // Pattern factory for root-only files (no path separator allowed)
   const createRootOnlyPattern = (fileName: string): RegExp =>
-    new RegExp(`^${fileName}\\.${extPattern}$`)
+    new RegExp(`^${escapeStringRegexp(fileName)}\\.${extPattern}$`)
 
   // All file matching patterns
   const validExtensionFileRegex = new RegExp(`\\.${extPattern}$`)
