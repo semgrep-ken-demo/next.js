@@ -777,6 +777,13 @@ function assignDefaultsAndValidate(
         )
       }
       const absolutePath = join(dir, images.loaderFile)
+      if (
+        !resolve(absolutePath).startsWith(resolve(dir) + '/')
+      ) {
+        throw new Error(
+          `Specified images.loaderFile "${images.loaderFile}" must resolve within the project directory.`
+        )
+      }
       if (!existsSync(absolutePath)) {
         throw new Error(
           `Specified images.loaderFile does not exist at "${absolutePath}".`
@@ -1088,7 +1095,7 @@ function assignDefaultsAndValidate(
     result?.outputFileTracingRoot &&
     !isAbsolute(result.outputFileTracingRoot)
   ) {
-    result.outputFileTracingRoot = resolve(result.outputFileTracingRoot)
+    result.outputFileTracingRoot = resolve(dir, result.outputFileTracingRoot)
     if (!silent) {
       Log.warn(
         `outputFileTracingRoot should be absolute, using: ${result.outputFileTracingRoot}`
@@ -1097,7 +1104,7 @@ function assignDefaultsAndValidate(
   }
 
   if (result?.turbopack?.root && !isAbsolute(result.turbopack.root)) {
-    result.turbopack.root = resolve(result.turbopack.root)
+    result.turbopack.root = resolve(dir, result.turbopack.root)
     if (!silent) {
       Log.warn(
         `turbopack.root should be absolute, using: ${result.turbopack.root}`
@@ -1618,7 +1625,15 @@ function assignDefaultsAndValidate(
   ;(result as NextConfigComplete).distDirRoot = result.distDir
 
   if (phase === PHASE_DEVELOPMENT_SERVER) {
-    result.distDir = join(result.distDir, 'dev')
+    const devDistDir = join(result.distDir, 'dev')
+    if (
+      !resolve(dir, devDistDir).startsWith(resolve(dir) + '/')
+    ) {
+      throw new Error(
+        `Invalid distDir provided: "${result.distDir}" resolves outside the project directory.`
+      )
+    }
+    result.distDir = devDistDir
   }
 
   // Derive the `'use cache'` fill timeout from `staticPageGenerationTimeout`
