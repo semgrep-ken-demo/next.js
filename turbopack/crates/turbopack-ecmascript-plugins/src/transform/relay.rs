@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Component, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -64,11 +67,23 @@ impl CustomTransformer for RelayTransformer {
     async fn transform(&self, program: &mut Program, ctx: &TransformContext<'_>) -> Result<()> {
         // If user supplied artifact_directory, it should be resolvable already.
         // Otherwise, supply default relative path (./__generated__)
-        let path_to_proj = PathBuf::from(
-            ctx.file_path
-                .parent()
-                .get_relative_path_to(&self.project_path)
-                .context("Expected relative path to relay artifact")?,
+        let raw_path = ctx
+            .file_path
+            .parent()
+            .get_relative_path_to(&self.project_path)
+            .context("Expected relative path to relay artifact")?;
+
+        let path_to_proj = PathBuf::from(&raw_path);
+        let has_dangerous_components = path_to_proj.components().any(|c| {
+            matches!(
+                c,
+                Component::RootDir | Component::Prefix(_) | Component::ParentDir
+            )
+        });
+        anyhow::ensure!(
+            !has_dangerous_components,
+            "Relative path to relay artifact must not contain path traversal components: \
+             {raw_path}"
         );
 
         program.mutate(swc_relay::relay(
