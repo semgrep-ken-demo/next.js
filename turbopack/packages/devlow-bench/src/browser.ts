@@ -176,7 +176,7 @@ function networkIdle(
       console.error(
         `Timeout while waiting for network idle. These requests are still pending: ${Array.from(
           requests
-        ).join(', ')}} time is ${lastRequest - start}`
+        ).map(([url, count]) => `${url.replace(/[\r\n]+/g, '')}:${count}`).join(', ')} time is ${lastRequest - start}`
       )
       resolve(Date.now() - lastRequest)
     }, timeoutMs)
@@ -204,12 +204,14 @@ function networkIdle(
       }
     }
 
+    const sanitizeUrl = (url: string) => url.replace(/[\r\n]+/g, '')
+
     const requestFinishedInternal = (request: Request) => {
       lastRequest = Date.now()
       const currentCount = requests.get(request.url())
       if (currentCount === undefined) {
         console.error(
-          `Unexpected untracked but completed request ${request.url()}`
+          `Unexpected untracked but completed request ${sanitizeUrl(request.url())}`
         )
         return
       }
