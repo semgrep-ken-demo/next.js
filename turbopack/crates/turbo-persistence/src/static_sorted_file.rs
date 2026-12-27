@@ -2,7 +2,7 @@ use std::{
     cmp::Ordering,
     fs::File,
     hash::BuildHasherDefault,
-    path::Path,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::{
         Arc,
@@ -198,6 +198,24 @@ impl StaticSortedFileMetaData {
     }
 }
 
+/// Validates that the resolved SST file path is contained within `db_path`,
+/// preventing path traversal attacks from crafted sequence numbers.
+fn validate_sst_path(db_path: &Path, path: &Path) -> Result<PathBuf> {
+    let canonical_db = db_path
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize db path {}", db_path.display()))?;
+    let canonical_path = path
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize SST path {}", path.display()))?;
+    ensure!(
+        canonical_path.starts_with(&canonical_db),
+        "SST path {} escapes database directory {}",
+        canonical_path.display(),
+        canonical_db.display()
+    );
+    Ok(canonical_path)
+}
+
 /// A memory mapped SST file.
 pub struct StaticSortedFile {
     /// The meta file of this file.
@@ -219,6 +237,7 @@ impl StaticSortedFile {
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
         let path = db_path.join(&filename);
+        let path = validate_sst_path(db_path, &path)?;
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
@@ -781,6 +800,7 @@ impl StaticSortedFileIter {
     pub fn open(db_path: &Path, meta: StaticSortedFileMetaData) -> Result<Self> {
         let filename = format!("{:08}.sst", meta.sequence_number);
         let path = db_path.join(&filename);
+        let path = validate_sst_path(db_path, &path)?;
         let file = File::open(&path)
             .with_context(|| format!("Failed to open SST file {}", path.display()))?;
         let mmap = unsafe { Mmap::map(&file) }.with_context(|| {
