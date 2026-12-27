@@ -71,6 +71,14 @@ const {
 
 const contextDir = process.cwd()
 
+const ensureWithinDirectory = (base: string, filePath: string): string => {
+  const resolved = pathResolve(base, filePath)
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    throw new Error('Path traversal is not allowed')
+  }
+  return resolved
+}
+
 const LogType = Object.freeze({
   error: 'error',
   warn: 'warn',
@@ -165,7 +173,7 @@ const transform = (
   sourceMap: boolean
 ) => {
   return new Promise((resolve, reject) => {
-    const resource = pathResolve(contextDir, name)
+    const resource = ensureWithinDirectory(contextDir, name)
     const resourceDir = dirname(resource)
 
     const loadersWithOptions = loaders.map((loader) =>
@@ -199,10 +207,11 @@ const transform = (
           },
           fs: {
             readFile(p: string, optionsOrCb: any, maybeCb: any) {
+              const resolvedP = ensureWithinDirectory(contextDir, p)
               ipc
                 .sendRequest({
                   type: 'trackFileRead',
-                  file: relative(contextDir, pathResolve(p)),
+                  file: relative(contextDir, resolvedP),
                 })
                 .then(
                   () => {
