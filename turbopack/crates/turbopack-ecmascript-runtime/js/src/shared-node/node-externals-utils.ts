@@ -26,6 +26,9 @@ const ABSOLUTE_ROOT = path.resolve(__filename, relativePathToDistRoot)
  */
 function resolveAbsolutePath(modulePath?: string): string {
   if (modulePath) {
+    if (modulePath.indexOf('..') !== -1 || path.isAbsolute(modulePath)) {
+      throw new Error('path traversal is not allowed')
+    }
     return path.join(ABSOLUTE_ROOT, modulePath)
   }
   return ABSOLUTE_ROOT

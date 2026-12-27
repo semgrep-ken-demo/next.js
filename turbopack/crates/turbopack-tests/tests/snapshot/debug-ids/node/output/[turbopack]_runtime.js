@@ -644,6 +644,9 @@ const ABSOLUTE_ROOT = path.resolve(__filename, relativePathToDistRoot);
  * See ImportMetaBinding::code_generation for the usage.
  */ function resolveAbsolutePath(modulePath) {
     if (modulePath) {
+        if (modulePath.indexOf('..') !== -1 || path.isAbsolute(modulePath)) {
+            throw new Error('path traversal is not allowed');
+        }
         return path.join(ABSOLUTE_ROOT, modulePath);
     }
     return ABSOLUTE_ROOT;
