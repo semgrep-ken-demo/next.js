@@ -243,25 +243,37 @@ pub mod tests {
         glob::{Glob, GlobOptions},
     };
 
+    fn canonicalize_parent(p: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+        let parent = p
+            .parent()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no parent"))?;
+        let name = p
+            .file_name()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no filename"))?;
+        Ok(std::fs::canonicalize(parent)?.join(name))
+    }
+
     fn symlink<P: AsRef<std::path::Path>, Q: AsRef<std::path::Path>>(
         target: Q,
         path: P,
     ) -> std::io::Result<()> {
         assert!(target.as_ref().is_absolute());
+        let target = canonicalize_parent(target.as_ref())?;
+        let path = canonicalize_parent(path.as_ref())?;
         let _ = std::fs::remove_dir(&path);
         let _ = std::fs::remove_file(&path);
 
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(target, path)
+            std::os::unix::fs::symlink(&target, &path)
         }
         #[cfg(windows)]
         {
             let metadata = std::fs::metadata(&target).ok();
             if metadata.is_none_or(|m| m.is_file()) {
-                std::os::windows::fs::symlink_file(target, path)
+                std::os::windows::fs::symlink_file(&target, &path)
             } else {
-                std::os::windows::fs::junction_point(target, path)
+                std::os::windows::fs::junction_point(&target, &path)
             }
         }
     }
