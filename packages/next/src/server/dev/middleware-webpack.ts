@@ -304,7 +304,7 @@ async function getSourceMapFromCompilation(
 
     return source?.map() ?? undefined
   } catch (err) {
-    console.error(`Failed to lookup module by ID ("${id}"):`, err)
+    console.error('Failed to lookup module by ID ("%s"):', id, err)
     return undefined
   }
 }
