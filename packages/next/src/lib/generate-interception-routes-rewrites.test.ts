@@ -8,7 +8,9 @@ import { generateInterceptionRoutesRewrites } from './generate-interception-rout
  */
 function getRewriteMatchers(rewrite: Rewrite) {
   return {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     sourceRegex: new RegExp(rewrite.regex!),
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     headerRegex: new RegExp(`^${rewrite.has![0].value!}$`),
   }
 }
