@@ -2364,9 +2364,10 @@ function cloneObject(obj: any): any {
     return obj
   }
 
-  // RegExp → clone via constructor
+  // RegExp objects are effectively immutable (source/flags are read-only),
+  // so we can safely reuse the original reference.
   if (obj instanceof RegExp) {
-    return new RegExp(obj.source, obj.flags)
+    return obj
   }
 
   // Function → just reuse the function reference
