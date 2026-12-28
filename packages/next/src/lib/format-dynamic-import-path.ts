@@ -28,7 +28,15 @@ export const formatDynamicImportPath = (dir: string, filePath: string) => {
 
   const absoluteFilePath = path.isAbsolute(resolvedFilePath)
     ? resolvedFilePath
-    : path.join(dir, resolvedFilePath)
+    : path.resolve(dir, resolvedFilePath)
+
+  const normalizedDir = path.resolve(dir)
+  if (!absoluteFilePath.startsWith(normalizedDir + path.sep) && absoluteFilePath !== normalizedDir) {
+    throw new Error(
+      `Cache handler path "${filePath}" resolves to "${absoluteFilePath}" which is outside the project directory "${normalizedDir}".`
+    )
+  }
+
   const formattedFilePath = pathToFileURL(absoluteFilePath).toString()
 
   return formattedFilePath
