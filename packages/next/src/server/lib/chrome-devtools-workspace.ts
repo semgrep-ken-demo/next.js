@@ -9,6 +9,15 @@ import { getStorageDirectory } from '../cache-dir'
 // Keep the uuid in memory as it should never change during the lifetime of the server.
 let workspaceUUID: string | null = null
 
+function safeJoin(base: string, ...segments: string[]): string {
+  const resolvedBase = path.resolve(base)
+  const resolved = path.resolve(resolvedBase, ...segments)
+  if (resolved !== resolvedBase && !resolved.startsWith(resolvedBase + path.sep)) {
+    throw new Error('Path traversal detected: joined path escapes base directory')
+  }
+  return resolved
+}
+
 export function isChromeDevtoolsWorkspaceUrl(
   pathname: string | undefined
 ): boolean {
@@ -48,13 +57,13 @@ async function getChromeDevtoolsWorkspace(
   configDistDir: string
 ): Promise<ChromeDevtoolsWorkspace> {
   if (workspaceUUID === null) {
-    const distDir = path.join(root, configDistDir)
+    const distDir = safeJoin(root, configDistDir)
     const cacheBaseDir = getStorageDirectory(distDir)
 
     if (cacheBaseDir === undefined) {
       workspaceUUID = randomUUID()
     } else {
-      const cachedUUIDPath = path.join(
+      const cachedUUIDPath = safeJoin(
         cacheBaseDir,
         'chrome-devtools-workspace-uuid'
       )
