@@ -4,8 +4,15 @@ import { detectTypo } from './detect-typo'
 import { realpathSync } from './realpath'
 import { printAndExit } from '../server/lib/utils'
 
+function sanitizePath(unsafePath: string): string {
+  const segments = unsafePath
+    .split(/[/\\]/)
+    .filter((seg) => seg !== '..')
+  return segments.join(path.sep) || '.'
+}
+
 export function getProjectDir(dir?: string, exitOnEnoent = true) {
-  const resolvedDir = path.resolve(dir || '.')
+  const resolvedDir = path.resolve(sanitizePath(dir || '.'))
   try {
     const realDir = realpathSync(resolvedDir)
 
