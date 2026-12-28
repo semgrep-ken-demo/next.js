@@ -6,12 +6,20 @@ export type PackageManager = 'npm' | 'pnpm' | 'yarn'
 
 export function getPkgManager(baseDir: string): PackageManager {
   try {
+    const resolvedBase = path.resolve(baseDir)
     for (const { lockFile, packageManager } of [
       { lockFile: 'yarn.lock', packageManager: 'yarn' },
       { lockFile: 'pnpm-lock.yaml', packageManager: 'pnpm' },
       { lockFile: 'package-lock.json', packageManager: 'npm' },
     ]) {
-      if (fs.existsSync(path.join(baseDir, lockFile))) {
+      const lockFilePath = path.resolve(resolvedBase, lockFile)
+      const basePrefix = resolvedBase.endsWith(path.sep)
+        ? resolvedBase
+        : resolvedBase + path.sep
+      if (!lockFilePath.startsWith(basePrefix)) {
+        continue
+      }
+      if (fs.existsSync(lockFilePath)) {
         return packageManager as PackageManager
       }
     }
