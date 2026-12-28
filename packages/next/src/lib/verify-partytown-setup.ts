@@ -43,7 +43,8 @@ async function copyPartytownStaticFiles(
   deps: NecessaryDependencies,
   staticDir: string
 ) {
-  const partytownLibDir = path.join(staticDir, '~partytown')
+  const sanitizedStaticDir = staticDir.replace(/\.\./g, '')
+  const partytownLibDir = path.join(sanitizedStaticDir, '~partytown')
   const hasPartytownLibDir = await fileExists(
     partytownLibDir,
     FileType.Directory
@@ -53,8 +54,9 @@ async function copyPartytownStaticFiles(
     await promises.rm(partytownLibDir, { recursive: true, force: true })
   }
 
+  const depPath = deps.resolved.get('@builder.io/partytown')!.replace(/\.\./g, '')
   const { copyLibFiles } = await Promise.resolve(
-    require(path.join(deps.resolved.get('@builder.io/partytown')!, '../utils'))
+    require(path.join(depPath, '../utils'))
   )
 
   await copyLibFiles(partytownLibDir)
