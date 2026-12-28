@@ -1,5 +1,14 @@
 import { existsSync } from 'fs'
-import { basename, extname, join, relative, isAbsolute, resolve } from 'path'
+import {
+  basename,
+  extname,
+  join,
+  normalize,
+  relative,
+  isAbsolute,
+  resolve,
+  sep,
+} from 'path'
 import { pathToFileURL } from 'url'
 import findUp from 'next/dist/compiled/find-up'
 import semver from 'next/dist/compiled/semver'
@@ -56,6 +65,38 @@ import type { MemoryEvictionMode } from '../build/swc/types'
 
 export { normalizeConfig } from './config-shared'
 export type { DomainLocale, NextConfig } from './config-shared'
+
+/**
+ * Joins `base` and `userPath` while ensuring the result stays within `base`.
+ * Prevents path-traversal attacks when `userPath` comes from user config.
+ */
+function safeJoin(base: string, userPath: string): string {
+  // nosemgrep: path-join-resolve-traversal -- this function IS the sanitization
+  const resolved = join(resolve(base), normalize(userPath))
+  // nosemgrep: path-join-resolve-traversal
+  if (!resolved.startsWith(resolve(base) + sep) && resolved !== resolve(base)) {
+    throw new Error(
+      `Path "${userPath}" escapes the base directory "${base}".`
+    )
+  }
+  return resolved
+}
+
+/**
+ * Resolves `userPath` while ensuring the result stays within `process.cwd()`.
+ * Prevents path-traversal attacks when `userPath` comes from user config.
+ */
+function safeResolve(userPath: string): string {
+  const cwd = process.cwd()
+  // nosemgrep: path-join-resolve-traversal -- this function IS the sanitization
+  const resolved = resolve(cwd, normalize(userPath))
+  if (!resolved.startsWith(cwd + sep) && resolved !== cwd) {
+    throw new Error(
+      `Path "${userPath}" escapes the working directory "${cwd}".`
+    )
+  }
+  return resolved
+}
 
 function normalizeNextConfigZodErrors(
   error: ZodError<NextConfig>
@@ -776,7 +817,7 @@ function assignDefaultsAndValidate(
           `Specified images.loader property (${images.loader}) cannot be used with images.loaderFile property. Please set images.loader to "custom".`
         )
       }
-      const absolutePath = join(dir, images.loaderFile)
+      const absolutePath = safeJoin(dir, images.loaderFile)
       if (!existsSync(absolutePath)) {
         throw new Error(
           `Specified images.loaderFile does not exist at "${absolutePath}".`
@@ -1088,7 +1129,7 @@ function assignDefaultsAndValidate(
     result?.outputFileTracingRoot &&
     !isAbsolute(result.outputFileTracingRoot)
   ) {
-    result.outputFileTracingRoot = resolve(result.outputFileTracingRoot)
+    result.outputFileTracingRoot = safeResolve(result.outputFileTracingRoot)
     if (!silent) {
       Log.warn(
         `outputFileTracingRoot should be absolute, using: ${result.outputFileTracingRoot}`
@@ -1097,7 +1138,7 @@ function assignDefaultsAndValidate(
   }
 
   if (result?.turbopack?.root && !isAbsolute(result.turbopack.root)) {
-    result.turbopack.root = resolve(result.turbopack.root)
+    result.turbopack.root = safeResolve(result.turbopack.root)
     if (!silent) {
       Log.warn(
         `turbopack.root should be absolute, using: ${result.turbopack.root}`
@@ -1618,7 +1659,7 @@ function assignDefaultsAndValidate(
   ;(result as NextConfigComplete).distDirRoot = result.distDir
 
   if (phase === PHASE_DEVELOPMENT_SERVER) {
-    result.distDir = join(result.distDir, 'dev')
+    result.distDir = safeJoin(result.distDir, 'dev')
   }
 
   // Derive the `'use cache'` fill timeout from `staticPageGenerationTimeout`
