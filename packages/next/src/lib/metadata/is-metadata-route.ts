@@ -30,6 +30,12 @@ export const STATIC_METADATA_IMAGES = {
 // TODO-METADATA: support more metadata routes with more extensions
 export const DEFAULT_METADATA_ROUTE_EXTENSIONS = ['js', 'jsx', 'ts', 'tsx']
 
+// Strip non-alphanumeric characters from extension strings to prevent ReDoS
+// when they are interpolated into RegExp patterns.
+function sanitizeExtension(ext: string): string {
+  return ext.replace(/[^a-zA-Z0-9]/g, '')
+}
+
 // Match the file extension with the dynamic multi-routes extensions
 // e.g. ([xml, js], null) -> can match `/sitemap.xml/route`, `sitemap.js/route`
 // e.g. ([png], [ts]) -> can match `/opengraph-image.png`, `/opengraph-image.ts`
@@ -37,12 +43,14 @@ export const getExtensionRegexString = (
   staticExtensions: readonly string[],
   dynamicExtensions: readonly string[] | null
 ) => {
+  const safeStatic = staticExtensions.map(sanitizeExtension).filter(Boolean)
   let result: string
   // If there's no possible multi dynamic routes, will not match any <name>[].<ext> files
   if (!dynamicExtensions || dynamicExtensions.length === 0) {
-    result = `(\\.(?:${staticExtensions.join('|')}))`
+    result = `(\\.(?:${safeStatic.join('|')}))`
   } else {
-    result = `(?:\\.(${staticExtensions.join('|')})|(\\.(${dynamicExtensions.join('|')})))`
+    const safeDynamic = dynamicExtensions.map(sanitizeExtension).filter(Boolean)
+    result = `(?:\\.(${safeStatic.join('|')})|(\\.(${safeDynamic.join('|')})))`
   }
   return result
 }
