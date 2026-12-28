@@ -7,5 +7,8 @@ export function getStorageDirectory(distDir: string): string | undefined {
   if (isLikelyEphemeral) {
     return undefined
   }
+  if (distDir.indexOf('..') !== -1) {
+    throw new Error('Invalid distDir: path traversal detected')
+  }
   return path.join(distDir, 'cache')
 }
