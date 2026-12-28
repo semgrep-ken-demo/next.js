@@ -3,7 +3,7 @@ import type { DevToolsConfig } from '../dev-overlay/shared'
 
 import { existsSync } from 'fs'
 import { readFile, writeFile, mkdir } from 'fs/promises'
-import { dirname, join } from 'path'
+import { dirname, join, resolve } from 'path'
 
 import { middlewareResponse } from './middleware-response'
 import { devToolsConfigSchema } from '../shared/devtools-config-schema'
@@ -12,6 +12,15 @@ import { deepMerge } from '../shared/deepmerge'
 const DEVTOOLS_CONFIG_FILENAME = 'next-devtools-config.json'
 const DEVTOOLS_CONFIG_MIDDLEWARE_ENDPOINT = '/__nextjs_devtools_config'
 
+function getSafeConfigPath(distDir: string): string {
+  const cacheDir = resolve(distDir, 'cache')
+  const configPath = resolve(cacheDir, DEVTOOLS_CONFIG_FILENAME)
+  if (!configPath.startsWith(cacheDir + '/') && configPath !== cacheDir) {
+    throw new Error('Invalid devtools config path')
+  }
+  return configPath
+}
+
 export function devToolsConfigMiddleware({
   distDir,
   sendUpdateSignal,
@@ -19,7 +28,7 @@ export function devToolsConfigMiddleware({
   distDir: string
   sendUpdateSignal: (data: DevToolsConfig) => void
 }) {
-  const configPath = join(distDir, 'cache', DEVTOOLS_CONFIG_FILENAME)
+  const configPath = getSafeConfigPath(distDir)
 
   return async function devToolsConfigMiddlewareHandler(
     req: IncomingMessage,
@@ -72,7 +81,7 @@ export function devToolsConfigMiddleware({
 export async function getDevToolsConfig(
   distDir: string
 ): Promise<DevToolsConfig> {
-  const configPath = join(distDir, 'cache', DEVTOOLS_CONFIG_FILENAME)
+  const configPath = getSafeConfigPath(distDir)
 
   if (!existsSync(configPath)) {
     await mkdir(dirname(configPath), { recursive: true })
