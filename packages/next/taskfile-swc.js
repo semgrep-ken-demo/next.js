@@ -146,12 +146,10 @@ module.exports = function (task) {
 
       // Replace `.ts|.tsx` with `.js` in files with an extension
       if (ext) {
-        const extRegex = new RegExp(ext.replace('.', '\\.') + '$', 'i')
-        // Remove the extension if stripExtension is enabled or replace it with `.js`
-        file.base = file.base.replace(
-          extRegex,
-          stripExtension ? '' : `.${ext === '.mts' ? 'm' : ''}js`
-        )
+        const replacement = stripExtension
+          ? ''
+          : `.${ext === '.mts' ? 'm' : ''}js`
+        file.base = file.base.slice(0, -ext.length) + replacement
       }
 
       if (output.map) {
