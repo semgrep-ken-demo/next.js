@@ -167,6 +167,16 @@ export function getImageEtag(image: Buffer) {
   return getHash([image])
 }
 
+function assertSafeCacheKey(cacheKey: string): void {
+  if (
+    cacheKey.includes('/') ||
+    cacheKey.includes('\\') ||
+    cacheKey.includes('..')
+  ) {
+    throw new Error('Invalid image cache key')
+  }
+}
+
 async function writeToCacheDir(
   cacheDir: string,
   cacheKey: string,
@@ -177,6 +187,7 @@ async function writeToCacheDir(
   etag: string,
   upstreamEtag: string
 ) {
+  assertSafeCacheKey(cacheKey)
   const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
   const filename = join(
     /* turbopackIgnore: true */
@@ -191,6 +202,7 @@ async function writeToCacheDir(
 }
 
 async function readFromCacheDir(cacheDir: string, cacheKey: string) {
+  assertSafeCacheKey(cacheKey)
   const dir = join(/* turbopackIgnore: true */ cacheDir, cacheKey)
   const files = await promises.readdir(dir)
   const file = files[0]
@@ -211,6 +223,7 @@ async function readFromCacheDir(cacheDir: string, cacheKey: string) {
 }
 
 async function deleteFromCacheDir(cacheDir: string, cacheKey: string) {
+  assertSafeCacheKey(cacheKey)
   return promises
     .rm(join(/* turbopackIgnore: true */ cacheDir, cacheKey), {
       recursive: true,
