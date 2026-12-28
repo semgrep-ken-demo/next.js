@@ -22,6 +22,8 @@ export const resolveFrom = (
     )
   }
 
+  fromDirectory = fromDirectory.replace(/\.\.[\\/]/g, '')
+
   try {
     fromDirectory = realpathSync(fromDirectory)
   } catch (error: unknown) {
