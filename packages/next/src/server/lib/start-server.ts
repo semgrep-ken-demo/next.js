@@ -576,7 +576,15 @@ export async function startServer(
       prevAncestor = nextAncestor
     }
 
-    const configFiles = CONFIG_FILES.map((file) => path.join(dir, file))
+    const configFiles = CONFIG_FILES.map((file) => {
+      const resolved = path.resolve(dir, file)
+      if (!resolved.startsWith(dir + path.sep) && resolved !== dir) {
+        throw new Error(
+          `Config file "${file}" resolves outside of the project directory`
+        )
+      }
+      return resolved
+    })
     const Watchpack =
       require('next/dist/compiled/watchpack') as typeof import('next/dist/compiled/watchpack').default
     const wp = new Watchpack()
