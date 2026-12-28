@@ -1,12 +1,26 @@
 import fs from 'fs'
 import path from 'path'
 
+function safeJoin(base: string, ...segments: string[]): string {
+  const resolvedBase = path.resolve(base)
+  const resolved = path.resolve(resolvedBase, ...segments)
+  if (
+    resolved !== resolvedBase &&
+    !resolved.startsWith(resolvedBase + path.sep)
+  ) {
+    throw new Error(
+      `Path traversal detected: resolved path ${resolved} is outside base ${resolvedBase}`
+    )
+  }
+  return resolved
+}
+
 export function findDir(dir: string, name: 'pages' | 'app'): string | null {
   // prioritize ./${name} over ./src/${name}
-  let curDir = path.join(dir, name)
+  let curDir = safeJoin(dir, name)
   if (fs.existsSync(curDir)) return curDir
 
-  curDir = path.join(dir, 'src', name)
+  curDir = safeJoin(dir, 'src', name)
   if (fs.existsSync(curDir)) return curDir
 
   return null
