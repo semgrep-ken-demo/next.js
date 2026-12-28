@@ -6,7 +6,6 @@ import { promises as fsPromises } from 'fs'
 import { warn } from '../../build/output/log'
 import { cyan } from '../../lib/picocolors'
 import { isMetadataRouteFile } from '../../lib/metadata/is-metadata-route'
-import { escapeStringRegexp } from '../../shared/lib/escape-regexp'
 import type { PageExtensions } from '../../build/page-extensions-type'
 
 async function isTrueCasePagePath(pagePath: string, pagesDir: string) {
@@ -80,10 +79,12 @@ export function createValidFileMatcher(
   pageExtensions: PageExtensions,
   appDirPath: string | undefined
 ) {
-  // Helper to create extension regex pattern
-  const extPattern = `(?:${pageExtensions
-    .map((extension) => escapeStringRegexp(extension))
-    .join('|')})`
+  // Validate extensions contain only safe characters (alphanumeric) to prevent ReDoS
+  const safeExtensionPattern = /^[a-zA-Z0-9]+$/
+  const sanitizedExtensions = pageExtensions.filter((ext) =>
+    safeExtensionPattern.test(ext)
+  )
+  const extPattern = `(?:${sanitizedExtensions.join('|')})`
 
   // Pattern factory for "leaf" files that can appear at start of path or after separator
   // e.g., 'page.tsx', '/path/page.tsx', '\\path\\route.js'
