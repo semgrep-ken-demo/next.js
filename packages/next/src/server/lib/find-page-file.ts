@@ -13,6 +13,14 @@ async function isTrueCasePagePath(pagePath: string, pagesDir: string) {
   const pageSegments = normalize(pagePath).split(sep).filter(Boolean)
   const segmentExistsPromises = pageSegments.map(async (segment, i) => {
     const segmentParentDir = join(pagesDir, ...pageSegments.slice(0, i))
+    const normalizedParent = normalize(segmentParentDir)
+    const normalizedBase = normalize(pagesDir)
+    if (
+      normalizedParent !== normalizedBase &&
+      !normalizedParent.startsWith(normalizedBase + sep)
+    ) {
+      return false
+    }
     const parentDirEntries = await fsPromises.readdir(segmentParentDir)
     return parentDirEntries.includes(segment)
   })
@@ -40,6 +48,9 @@ export async function findPageFile(
     await Promise.all(
       pagePaths.map(async (path) => {
         const filePath = join(pagesDir, path)
+        if (!normalize(filePath).startsWith(normalize(pagesDir) + sep)) {
+          return null
+        }
         try {
           return (await fileExists(filePath)) ? path : null
         } catch (err: any) {
@@ -60,8 +71,8 @@ export async function findPageFile(
 
   if (others.length > 0) {
     warn(
-      `Duplicate page detected. ${cyan(join('pages', existingPath))} and ${cyan(
-        join('pages', others[0])
+      `Duplicate page detected. ${cyan('pages' + sep + existingPath)} and ${cyan(
+        'pages' + sep + others[0]
       )} both resolve to ${cyan(normalizedPagePath)}.`
     )
   }
