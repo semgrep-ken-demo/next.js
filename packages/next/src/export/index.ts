@@ -195,6 +195,9 @@ async function exportAppImpl(
   span: Span,
   staticWorker?: StaticWorker
 ): Promise<ExportAppResult | null> {
+  if (dir.includes('\0')) {
+    throw new ExportError('Invalid project directory path')
+  }
   dir = resolve(dir)
 
   // attempt to load global env values so they are available in next.config.js
@@ -210,6 +213,15 @@ async function exportAppImpl(
       })
     ))
 
+  if (
+    nextConfig.distDir.includes('\0') ||
+    resolve(dir, nextConfig.distDir) !== join(dir, nextConfig.distDir) ||
+    !join(dir, nextConfig.distDir).startsWith(dir + sep)
+  ) {
+    throw new ExportError(
+      `Invalid distDir "${nextConfig.distDir}". The distDir must be a relative path within the project directory and cannot contain path traversal segments.`
+    )
+  }
   const distDir = join(dir, nextConfig.distDir)
   const telemetry = options.buildExport ? null : new Telemetry({ distDir })
 
