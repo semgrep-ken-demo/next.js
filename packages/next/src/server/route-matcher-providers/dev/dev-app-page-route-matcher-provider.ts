@@ -24,8 +24,11 @@ export class DevAppPageRouteMatcherProvider extends FileCacheRouteMatcherProvide
 
     // Match any page file that ends with `/page.${extension}` or `/default.${extension}` under the app
     // directory.
+    const escapedExtensions = extensions.map((ext) =>
+      ext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    )
     this.expression = new RegExp(
-      `[/\\\\](page|default)\\.(?:${extensions.join('|')})$`
+      `[/\\\\](page|default)\\.(?:${escapedExtensions.join('|')})$`
     )
     this.isTurbopack = isTurbopack
   }
