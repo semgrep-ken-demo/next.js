@@ -103,6 +103,16 @@ import { ensureLeadingSlash } from '../../../shared/lib/page-path/ensure-leading
 import { Lockfile, type DevServerInfo } from '../../../build/lockfile'
 import { deobfuscateText } from '../../../shared/lib/magic-identifier'
 
+function sanitizePath(unsafePath: string): string {
+  if (unsafePath.includes('\0')) {
+    throw new Error(`Path contains null bytes: ${unsafePath}`)
+  }
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(unsafePath)) {
+    throw new Error(`Path contains traversal segments: ${unsafePath}`)
+  }
+  return unsafePath
+}
+
 export type SetupOpts = {
   renderServer: LazyRenderServerInstance
   dir: string
@@ -186,10 +196,13 @@ async function startWatcher(
     isSrcDir: boolean
   }
 ) {
-  const { nextConfig, appDir, pagesDir, dir, resetFetch } = opts
+  const { nextConfig, resetFetch } = opts
+  const dir = sanitizePath(opts.dir)
+  const appDir = opts.appDir ? sanitizePath(opts.appDir) : opts.appDir
+  const pagesDir = opts.pagesDir ? sanitizePath(opts.pagesDir) : opts.pagesDir
   const { useFileSystemPublicRoutes } = nextConfig
 
-  const distDir = path.join(opts.dir, opts.nextConfig.distDir)
+  const distDir = sanitizePath(path.join(dir, opts.nextConfig.distDir))
 
   setGlobal('distDir', distDir)
   setGlobal('phase', PHASE_DEVELOPMENT_SERVER)
@@ -370,24 +383,25 @@ async function startWatcher(
     const directories = [...pages, ...app]
 
     const rootDir = pagesDir || appDir
+    const parentDir = path.dirname(rootDir!)
     const files = [
       ...getPossibleMiddlewareFilenames(
-        path.join(rootDir!, '..'),
+        parentDir,
         nextConfig.pageExtensions
       ),
       ...getPossibleInstrumentationHookFilenames(
-        path.join(rootDir!, '..'),
+        parentDir,
         nextConfig.pageExtensions
       ),
     ]
     let nestedMiddleware: string[] = []
 
     const envFiles = [
-      '.env.development.local',
-      '.env.local',
-      '.env.development',
-      '.env',
-    ].map((file) => path.join(dir, file))
+      path.join(dir, '.env.development.local'),
+      path.join(dir, '.env.local'),
+      path.join(dir, '.env.development'),
+      path.join(dir, '.env'),
+    ]
 
     files.push(...envFiles)
 
