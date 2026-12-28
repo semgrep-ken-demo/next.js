@@ -341,6 +341,12 @@ function assignDefaultsAndValidate(
             `Invalid distDir provided, distDir can not be an empty string. Please remove this config or set it to undefined`
           )
         }
+        // prevent path traversal — distDir must resolve to within the project
+        if (isAbsolute(userDistDir) || userDistDir.startsWith('..')) {
+          throw new Error(
+            `Invalid distDir provided, distDir must be a relative path within the project directory. Received: "${userDistDir}"`
+          )
+        }
       }
 
       if (key === 'pageExtensions') {

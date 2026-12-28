@@ -555,10 +555,18 @@ export async function startServer(
 
   // Watch config files for changes and distDir ancestors for deletion.
   if (isDev) {
-    // Note: dir is absolute and normalized (`..` segments removed), `absDistDir`
-    // is also normalized because `path.join()` performs normalization. `distDir`
-    // does not have to be inside of `dir`!
-    const absDistDir = path.join(dir, distDir)
+    // Sanitize distDir to prevent path traversal before joining with dir.
+    const normalizedDistDir = path.normalize(distDir)
+    if (
+      path.isAbsolute(normalizedDistDir) ||
+      normalizedDistDir.startsWith('..')
+    ) {
+      throw new Error(
+        `Invalid distDir "${distDir}" — it must be a relative path within the project directory.`
+      )
+    }
+    // nosemgrep: path-join-resolve-traversal -- distDir is validated above
+    const absDistDir = path.join(dir, normalizedDistDir)
     // always watch dir and absDistDir
     const dirWatchPaths: string[] = [dir, absDistDir]
     // also watch ancestors of absDistDir that are inside of dir.
