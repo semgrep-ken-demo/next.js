@@ -60,7 +60,7 @@ use turbo_tasks_backend::db_invalidation::invalidation_reasons;
 use turbo_tasks_fs::{
     DiskFileSystem, FileContent, FileSystem, FileSystemPath, invalidation, util::uri_from_file,
 };
-use turbo_unix_path::{get_relative_path_to, sys_to_unix, unix_to_sys};
+use turbo_unix_path::{get_relative_path_to, join_path, sys_to_unix, unix_to_sys};
 use turbopack_core::{
     PROJECT_FILESYSTEM_NAME, SOURCE_URL_PROTOCOL,
     issue::PlainIssue,
@@ -462,10 +462,11 @@ pub fn project_new(
                     .join(path)
             }
         } else {
+            let validated_project_path = join_path("", &options.project_path)
+                .expect("Invalid project_path: must not navigate outside the root directory");
             PathBuf::from(&options.root_path)
-                .join(&options.project_path)
+                .join(&validated_project_path)
                 .join(DIST_PROFILES_DIR_NAME)
-                // use a generic binary extension to hint to random tools not to read it.
                 .join("trace-turbopack.bin")
         };
         let trace_dir = trace_file
